@@ -4,7 +4,7 @@ All notable changes to the StuK UI Components Library (ORBIT / HUD-KIT).
 
 ## 2026-12-17 — first public release
 
-- Published as `stuk359/StuK_UI-Components-Library` under the MIT License.
+- Published as [`StuK359/StuK_UI-Components-Library`](https://github.com/StuK359/StuK_UI-Components-Library) under the MIT License.
 - The UI component pack is renamed from its working name. Its files are now `components/hud-components.js` and `.css`, and the API is `HUD.components`.
 - The complete README covers every element and UI component, with one screenshot per panel.
 - The catalog's glyph plate demonstrates `<hud-glyph>` with three original glyphs.

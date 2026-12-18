@@ -9,16 +9,16 @@
 
 The look is hairline vectors, monospaced uppercase labels, a near-black plate, and one amber accent that brightens only when real data arrives. A second cyan "cue" ink marks cursors and scales. Eight theme presets restyle everything through CSS custom properties.
 
-[![tests](https://github.com/stuk359/StuK_UI-Components-Library/actions/workflows/tests.yml/badge.svg)](https://github.com/stuk359/StuK_UI-Components-Library/actions/workflows/tests.yml)
+[![tests](https://github.com/StuK359/StuK_UI-Components-Library/actions/workflows/tests.yml/badge.svg)](https://github.com/StuK359/StuK_UI-Components-Library/actions/workflows/tests.yml)
 &nbsp;MIT licensed · vanilla JS · ~36 kb gzipped for the core, ~22 kb more for the UI component pack
 
 ## Demos
 
 | Page | What it shows |
 | --- | --- |
-| [`index.html`](index.html) | **The catalog.** A live specimen sheet: every element and UI component on eight plates, a working console, usage notes. Click any cell to copy its markup. With GitHub Pages enabled it is the site's home page: <https://stuk359.github.io/StuK_UI-Components-Library/> |
+| [`index.html`](index.html) | **The catalog.** A live specimen sheet: every element and UI component on eight plates, a working console, usage notes. Click any cell to copy its markup. **Live:** <https://stuk359.github.io/StuK_UI-Components-Library/> |
 | [`hud-kit-catalog.html`](hud-kit-catalog.html) | The same catalog as one self-contained file you can open with nothing beside it. Built from `index.html` by `tools/build_catalog.py`. |
-| [`examples/component-wall/`](examples/component-wall/index.html) | **The UI component wall.** 31 live panels in a dense grid, with theme, glow, shuffle and pause controls. |
+| [`examples/component-wall/`](examples/component-wall/index.html) | **The UI component wall.** 31 live panels in a dense grid, with theme, glow, shuffle and pause controls. **Live:** https://stuk359.github.io/StuK_UI-Components-Library/examples/component-wall/ |
 | [`examples/ghostline-global-overwatch/`](examples/ghostline-global-overwatch/index.html) | **Ghostline: Global Overwatch.** A full five-bay wall built only from kit elements, with three globes, fed by a snapshot of real public feeds. |
 
 Open any of them straight from disk. Nothing needs a server.
@@ -71,7 +71,7 @@ To see a mark move before you have a data source, add `demo` (`walk`, `sine`, `b
 <hud-sparkline demo="spike" label="RX" unit="MB/S" max="120"></hud-sparkline>
 ```
 
-You can also copy `hud-kit.css` and `hud-kit.js` (and the two `components/` files) into any project. Or serve them from a CDN once the repo is public, for example `https://cdn.jsdelivr.net/gh/stuk359/StuK_UI-Components-Library@main/hud-kit.js` (pin a tag in production).
+You can also copy `hud-kit.css` and `hud-kit.js` (and the two `components/` files) into any project. Or load them from the [jsDelivr](https://www.jsdelivr.com/) CDN, for example `https://cdn.jsdelivr.net/gh/StuK359/StuK_UI-Components-Library@main/hud-kit.js` (pin a tag in production).
 
 ---
 
