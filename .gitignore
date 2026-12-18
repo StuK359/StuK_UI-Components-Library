@@ -1,0 +1,11 @@
+# test output
+shots/
+results.json
+__pycache__/
+*.pyc
+# editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+node_modules/

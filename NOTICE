@@ -1,0 +1,18 @@
+StuK UI Components Library (ORBIT / HUD-KIT)
+Copyright (c) 2026 StuK. Licensed under the MIT License (see LICENSE).
+
+Third-party material not covered by the MIT License
+---------------------------------------------------
+
+examples/ghostline-global-overwatch/snapshot.js
+  A one-time capture (2026-11-15) of data from public feeds — earthquake,
+  space-weather, network-status, threat-intelligence, aviation, conflict
+  and news-headline sources — used so the Ghostline example runs offline.
+  That data remains the property of its original sources and is subject
+  to their terms. It is included only as sample input for the example
+  and its tests.
+
+Fonts
+  The pages load Chakra Petch and JetBrains Mono from Google Fonts at run
+  time. Both are licensed under the SIL Open Font License 1.1 and are not
+  redistributed in this repository.

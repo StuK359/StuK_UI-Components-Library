@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI components — HUD-KIT component wall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../hud-kit.css">
+<link rel="stylesheet" href="../../components/hud-components.css">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--hud-void); color: var(--hud-ink); font-family: var(--hud-mono); }
+body { min-height: 100vh; }
+
+/* ---------- transport ---------- */
+.bar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--hud-void) 92%, transparent);
+  border-bottom: 1px solid var(--hud-line-soft);
+  font-size: 10px; letter-spacing: var(--hud-track); text-transform: uppercase;
+}
+.bar h1 { margin: 0 8px 0 0; font: 500 13px var(--hud-face); letter-spacing: 0.18em; }
+.bar h1 span { color: var(--hud-cue); }
+.grp { display: flex; align-items: center; gap: 4px; }
+.grp > b { font-weight: 400; color: var(--hud-mute); margin-right: 2px; }
+.bar button {
+  font: inherit; letter-spacing: inherit; text-transform: inherit;
+  padding: 4px 8px; cursor: pointer;
+  background: transparent; color: var(--hud-mute);
+  border: 1px solid var(--hud-line);
+}
+.bar button[aria-pressed="true"] { color: var(--hud-void); background: var(--hud-halo); border-color: var(--hud-halo); }
+.bar button:focus-visible { outline: 1px solid var(--hud-cue); outline-offset: 1px; }
+.bar .sp { flex: 1; }
+
+/* ---------- the wall ---------- */
+.wall {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: 44px;
+  grid-auto-flow: dense;
+  gap: 6px;
+  padding: 6px;
+}
+@media (max-width: 1100px) { .wall { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (max-width: 720px)  { .wall { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 40px; } }
+
+.tile {
+  position: relative;
+  display: flex; flex-direction: column;
+  padding: 6px 7px;
+  background: var(--hud-panel);
+  border: 1px solid var(--hud-line-soft);
+  min-width: 0; min-height: 0;
+}
+.tile::before, .tile::after {
+  content: ""; position: absolute; width: 6px; height: 6px;
+  border: 1px solid var(--hud-halo-dim); pointer-events: none;
+}
+.tile::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+.tile::after  { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+
+/* marks fill the cell they are given instead of keeping a size cap */
+.tile > *, .wall hud-instrument > [bare] { flex: 1; min-height: 0; height: 100%; }
+.wall svg[aria-hidden="true"] { height: 100%; max-height: none; }
+.wall hud-instrument { grid-template-rows: auto minmax(0, 1fr) auto; padding: 8px 10px 7px; }
+.tile { overflow: hidden; }
+.wall hud-instrument .gi-main .v { font-size: 19px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>UI <span>COMPONENTS</span></h1>
+  <div class="grp" id="themes" role="group" aria-label="Theme"><b>THEME</b></div>
+  <div class="grp" id="glow" role="group" aria-label="Glow"><b>GLOW</b></div>
+  <span class="sp"></span>
+  <div class="grp">
+    <button id="shuffle" type="button">SHUFFLE</button>
+    <button id="play" type="button" aria-pressed="true">PAUSE</button>
+  </div>
+</header>
+
+<main class="wall" id="wall" aria-label="UI component wall"></main>
+
+<script src="../../hud-kit.js"></script>
+<script src="../../components/hud-components.js"></script>
+<script>
+/* [tag, attributes, columns, rows, frame]
+   frame = attributes for a <hud-instrument> around the mark (it takes the
+   label / feed); null = a plain tile with the mark's own header */
+var WALL = [
+  ['hud-spindle',   '', 3, 6, 'label="SPINDLE" unit="°" max="360" demo="sine" sides'],
+  ['hud-flow',      '', 4, 4, 'label="SHEAR" unit="m/s" max="20" demo="breathe"'],
+  ['hud-automaton', 'rate="9"', 3, 4, 'label="COLONY" unit="gen" max="64" demo="ramp"'],
+  ['hud-ladder',    '', 3, 4, 'label="CONTACT" unit="st" max="12" demo="walk"'],
+  ['hud-horizon',   'range="45"', 2, 5, 'label="ROLL" unit="°" max="90" demo="breathe" sides foot="none"'],
+  ['hud-planet',    '', 3, 5, 'label="CALDERA" unit="°" max="360" demo="walk" sides foot="none"'],
+  ['hud-eye',       '', 3, 4, 'label="APERTURE" unit="mV" max="120" demo="breathe"'],
+  ['hud-rank',      '', 3, 4, 'label="RANK" unit="idx" max="32" demo="walk"'],
+  ['hud-rings',     '', 2, 4, 'label="RESERVE" unit="%" max="100" demo="sine" sides foot="none"'],
+  ['hud-tape',      'span="80"', 2, 7, 'label="ALTITUDE" unit="m" max="600" demo="breathe" foot="none"'],
+  ['hud-manifold',  '', 3, 4, 'label="MANIFOLD" unit="kPa" max="100" demo="walk" foot="none"'],
+  ['hud-vu',        '', 2, 6, 'label="LEVEL" unit="dB" max="12" demo="walk" foot="window"'],
+  ['hud-steps',     'bpm="112"', 3, 4, 'label="PULSE" unit="st" max="16" demo="ramp"'],
+  ['hud-spectrum',  '', 3, 4, 'label="BAND I" unit="dB" max="24" demo="walk" foot="window"'],
+  ['hud-tuner',     'label="DIAL" unit="MHz" from="48" to="96" demo="breathe"', 3, 2, null],
+  ['hud-knobs',     'label="TRIM" unit="dB" max="12" demo="walk"', 3, 2, null],
+  ['hud-knobs',     'label="TRIM" unit="dB" max="12" cols="3" rows="4" demo="sine"', 2, 4, null],
+  ['hud-relay',     'label="RELAY" count="24" demo="walk"', 3, 1, null],
+  ['hud-waterfall', 'label="CHIRP" unit="kHz" max="20" demo="breathe"', 3, 3, null],
+  ['hud-archive',   'label="ARCHIVE"', 3, 2, null],
+  ['hud-wave',      'label="REFLECT" unit="ms" max="40" demo="noise"', 3, 2, null],
+  ['hud-scope',     'label="CARRIER" unit="V" max="5" demo="sine"', 3, 2, null],
+  ['hud-lissajous', 'label="PHASE" demo="breathe"', 2, 4, null],
+  ['hud-ridge',     'label="RIDGE" unit="m" max="400" demo="walk"', 3, 3, null],
+  ['hud-faders',    'label="FADER" unit="%" max="100" demo="walk"', 2, 3, null],
+  ['hud-compass',   'label="AZIMUTH" demo="breathe"', 2, 4, null],
+  ['hud-polar',     'label="BEARING" demo="walk"', 2, 4, null],
+  ['hud-route',     'label="ROUTE" unit="%" max="100" demo="walk"', 3, 2, null],
+  ['hud-scope',     'label="SHOCK" unit="mg" max="12" demo="spike"', 3, 2, null],
+  ['hud-waterfall', 'label="CHIRP" unit="kHz" max="20" demo="walk"', 2, 2, null],
+  ['hud-relay',     'label="BUS" count="16" demo="sine"', 2, 1, null]
+];
+
+var wall = document.getElementById('wall');
+/* markup here is built from the constant table above, never from input */
+WALL.forEach(function (r) {
+  var mark = '<' + r[0] + (r[1] ? ' ' + r[1] : '') + '></' + r[0] + '>';
+  var tpl = document.createElement('template');
+  tpl.innerHTML = r[4] ? '<hud-instrument ' + r[4] + '>' + mark + '</hud-instrument>' : '<div class="tile">' + mark + '</div>';
+  var host = tpl.content.firstElementChild;
+  host.style.gridColumn = 'span ' + r[2];
+  host.style.gridRow = 'span ' + r[3];
+  wall.appendChild(host);
+});
+
+/* ---------- theme + glow ---------- */
+var root = document.documentElement;
+function chips(id, list, attr, initial) {
+  var box = document.getElementById(id);
+  list.forEach(function (name) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = name;
+    b.setAttribute('aria-pressed', String(name === initial));
+    b.addEventListener('click', function () {
+      box.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      if (name === initial) root.removeAttribute(attr); else root.setAttribute(attr, name);
+    });
+    box.appendChild(b);
+  });
+}
+chips('themes', HUD.components.themes, 'data-hud-theme', 'amber');
+chips('glow', ['soft', 'bright', 'overdrive'], 'data-hud-glow', 'soft');
+
+/* ---------- shuffle + transport ---------- */
+document.getElementById('shuffle').addEventListener('click', function () {
+  var kids = Array.prototype.slice.call(wall.children);
+  for (var i = kids.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = kids[i]; kids[i] = kids[j]; kids[j] = t; }
+  kids.forEach(function (k) { wall.appendChild(k); });
+});
+var play = document.getElementById('play');
+play.textContent = HUD.clock.running ? 'PAUSE' : 'PLAY';
+play.addEventListener('click', function () {
+  HUD.clock.running ? HUD.pause() : HUD.play();
+  play.textContent = HUD.clock.running ? 'PAUSE' : 'PLAY';
+  play.setAttribute('aria-pressed', String(HUD.clock.running));
+});
+</script>
+</body>
+</html>

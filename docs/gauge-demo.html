@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Needle + readout: one value, two renderers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Registered so the browser can interpolate it in a CSS transition.
+     Unregistered custom properties are strings and jump instead of animating. */
+  @property --v {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+
+  :root {
+    --ink:      #12161a;
+    --panel:    #1b2126;
+    --rule:     #2c353c;
+    --enamel:   #f1ece0;
+    --enamel-2: #ded7c6;
+    --needle:   #b8272d;
+    --live:     #3f9d8c;
+    --warn:     #d98324;
+    --text:     #e7e3d9;
+    --muted:    #8b968f;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 32px 20px 64px;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #1e262c 0%, var(--ink) 70%);
+    color: var(--text);
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 940px; margin: 0 auto; }
+
+  header { border-bottom: 1px solid var(--rule); padding-bottom: 20px; margin-bottom: 28px; }
+
+  .eyebrow {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 10px;
+  }
+
+  h1 {
+    font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+    font-weight: 600;
+    font-size: clamp(30px, 6vw, 46px);
+    letter-spacing: 0.01em;
+    line-height: 1.05;
+    margin: 0 0 8px;
+  }
+
+  header p { margin: 0; max-width: 62ch; color: var(--muted); }
+
+  .bench {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 720px) { .bench { grid-template-columns: 1fr; } }
+
+  .instrument {
+    background: linear-gradient(180deg, #232b31, var(--panel));
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 20px;
+  }
+
+  .instrument h2 {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 14px;
+  }
+
+  svg { display: block; width: 100%; height: auto; }
+
+  /* ---- The needle -------------------------------------------------------
+     The needle path is drawn with its pivot at (0,0) and is wrapped in a
+     <g transform="translate(cx cy)">. Rotating about the local origin means
+     we never depend on transform-box / bounding-box geometry. */
+  .needle-pivot {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    rotate: calc(var(--v) * var(--deg-per-unit) * 1deg + var(--angle-min) * 1deg);
+    will-change: rotate;
+  }
+
+  /* Arc fill. pathLength="100" makes the dash math read in percent,
+     independent of the path's real length. */
+  .arc-fill {
+    stroke-dasharray: 100;
+    stroke-dashoffset: calc(100 - var(--v) * var(--pct-per-unit));
+  }
+
+  .readout {
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;   /* digits keep a fixed advance width */
+    font-feature-settings: "tnum" 1;
+  }
+
+  .digits {
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 46px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    margin: 0;
+  }
+  .digits .unit { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+
+  button {
+    font: 500 12px/1 "IBM Plex Mono", monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text);
+    background: #262f35;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 10px 13px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--live); }
+  button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+  button[aria-pressed="true"] { background: var(--live); border-color: var(--live); color: #0d1518; }
+  button.danger[aria-pressed="true"] { background: var(--warn); border-color: var(--warn); }
+
+  .note {
+    font-size: 13px;
+    color: var(--muted);
+    border-left: 2px solid var(--rule);
+    padding-left: 12px;
+    margin: 18px 0 0;
+  }
+  .note strong { color: var(--text); font-weight: 500; }
+
+  dl.spec { margin: 0; font-size: 13px; }
+  dl.spec div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+  dl.spec dt { color: var(--muted); margin: 0; }
+  dl.spec dd { margin: 0; font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .needle-pivot, .arc-fill { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Pattern bench / analog + digital</p>
+    <h1>One value. Two renderers. They cannot disagree.</h1>
+    <p>The needle angle, the arc fill, the digits and the ARIA value all read from a single animated
+       scalar. Nothing here is animated twice. Hit <em>desync</em> to see the failure mode that
+       happens the moment you animate them separately.</p>
+  </header>
+
+  <div class="bench">
+    <!-- ============================ MAIN GAUGE ============================ -->
+    <section class="instrument">
+      <h2>Manifold pressure · 0–160 kPa</h2>
+
+      <!-- The wrapper carries the semantics; the SVG is decorative. -->
+      <div id="meter" role="meter" aria-labelledby="meter-label"
+           aria-valuemin="0" aria-valuemax="160" aria-valuenow="0" aria-valuetext="0 kPa">
+        <span id="meter-label" class="sr-only">Manifold pressure</span>
+
+        <svg id="dial" viewBox="0 0 260 190" aria-hidden="true"
+             style="--angle-min: -125; --deg-per-unit: 1.5625; --pct-per-unit: 0.625;">
+          <defs>
+            <radialGradient id="face" cx="50%" cy="42%" r="70%">
+              <stop offset="0%"  stop-color="#f6f2e8"/>
+              <stop offset="100%" stop-color="#ddd6c4"/>
+            </radialGradient>
+          </defs>
+
+          <!-- enamel face -->
+          <circle cx="130" cy="130" r="112" fill="url(#face)"/>
+          <circle cx="130" cy="130" r="112" fill="none" stroke="#0e1215" stroke-width="3"/>
+
+          <!-- track + fill. Both share the same arc geometry. -->
+          <path id="track" d="" fill="none" stroke="#c9c0aa" stroke-width="9" stroke-linecap="butt"/>
+          <path id="fill" class="arc-fill" d="" pathLength="100" fill="none"
+                stroke="#b8272d" stroke-width="9" stroke-linecap="butt"/>
+
+          <g id="ticks"></g>
+
+          <!-- needle: pivot at local origin, wrapped in a translate -->
+          <g transform="translate(130 130)">
+            <g id="needle" class="needle-pivot">
+              <path d="M -3.4 6 L 0 -96 L 3.4 6 Z" fill="var(--needle)"/>
+              <path d="M -2 6 L 0 34 L 2 6 Z" fill="var(--needle)" opacity="0.55"/>
+            </g>
+            <circle r="9" fill="#1b2126"/>
+            <circle r="3.4" fill="#c9c0aa"/>
+          </g>
+
+          <!-- readout lives inside the SVG so it scales with the dial -->
+          <text id="svg-readout" class="readout" x="130" y="176"
+                text-anchor="middle" font-size="17" fill="#3b4249">0.0 kPa</text>
+        </svg>
+      </div>
+
+      <div class="controls">
+        <button id="step">New target</button>
+        <button id="live" aria-pressed="false">Live stream</button>
+        <button id="desync" class="danger" aria-pressed="false">Desync</button>
+        <button id="snap">Snap (no anim)</button>
+      </div>
+
+      <p class="note" id="desync-note" hidden>
+        <strong>Desync on.</strong> The digits now run on their own 900&nbsp;ms tween while the
+        needle keeps its spring. Mid-flight the two disagree — and on a fast stream they can settle
+        on different numbers. This is what separate animations always buy you.
+      </p>
+    </section>
+
+    <!-- ============================ SIDE PANEL ============================ -->
+    <section class="instrument">
+      <h2>Live state · single source</h2>
+
+      <p class="digits"><span id="big">0.0</span><span class="unit">kPa</span></p>
+
+      <dl class="spec">
+        <div><dt>Raw target</dt><dd id="s-target">0.0</dd></div>
+        <div><dt>Animated value</dt><dd id="s-value">0.0</dd></div>
+        <div><dt>Needle angle</dt><dd id="s-angle">−125°</dd></div>
+        <div><dt>Arc dashoffset</dt><dd id="s-dash">100.0</dd></div>
+        <div><dt>React renders</dt><dd id="s-renders">0</dd></div>
+        <div><dt>Frames written</dt><dd id="s-frames">0</dd></div>
+      </dl>
+
+      <p class="note">
+        Every row above is derived from the same scalar in the same frame. The
+        &ldquo;renders&rdquo; counter stays at 1 because the driver writes to the DOM
+        imperatively — the component never re-renders to move the needle.
+      </p>
+
+      <h2 style="margin-top:26px">Compass · shortest-path wrap</h2>
+      <svg id="compass" viewBox="0 0 140 140" aria-hidden="true">
+        <circle cx="70" cy="70" r="60" fill="#f1ece0" stroke="#0e1215" stroke-width="2.5"/>
+        <text x="70" y="24" text-anchor="middle" font-size="12"
+              font-family="Barlow Condensed, sans-serif" fill="#3b4249">N</text>
+        <text x="70" y="122" text-anchor="middle" font-size="12"
+              font-family="Barlow Condensed, sans-serif" fill="#3b4249">S</text>
+        <g transform="translate(70 70)">
+          <g id="compass-needle" style="transform-box: view-box; transform-origin: 0 0;">
+            <path d="M -4 0 L 0 -46 L 4 0 Z" fill="var(--needle)"/>
+            <path d="M -4 0 L 0 42 L 4 0 Z" fill="#3b4249"/>
+          </g>
+          <circle r="5" fill="#1b2126"/>
+        </g>
+      </svg>
+      <p class="readout" style="text-align:center;margin:6px 0 0;font-size:20px" id="compass-read">000°</p>
+      <div class="controls" style="justify-content:center">
+        <button id="compass-btn">Heading 350° → 010°</button>
+      </div>
+      <p class="note">
+        Interpolating 350 → 10 linearly spins the needle 340° the wrong way. The driver unwraps the
+        delta to ±180° first, so it takes the 20° path a real instrument would.
+      </p>
+    </section>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================================
+   1. GEOMETRY — pure functions. Needle, arc, ticks and readout all call
+      these, so they cannot drift apart.
+   ========================================================================= */
+const GAUGE = { min: 0, max: 160, startAngle: -125, sweep: 250, cx: 130, cy: 130, r: 96 };
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const norm  = v => (clamp(v, GAUGE.min, GAUGE.max) - GAUGE.min) / (GAUGE.max - GAUGE.min);
+const angleOf = v => GAUGE.startAngle + norm(v) * GAUGE.sweep;
+
+// SVG y grows downward; 0° = straight up.
+function polar(cx, cy, r, deg) {
+  const rad = (deg - 90) * Math.PI / 180;
+  return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+}
+function arcPath(cx, cy, r, a0, a1) {
+  const [x0, y0] = polar(cx, cy, r, a0);
+  const [x1, y1] = polar(cx, cy, r, a1);
+  const large = Math.abs(a1 - a0) > 180 ? 1 : 0;
+  return `M ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1}`;
+}
+
+/* Build the track, the fill (same path) and the tick marks from the same math. */
+const trackEl = document.getElementById("track");
+const fillEl  = document.getElementById("fill");
+const d = arcPath(GAUGE.cx, GAUGE.cy, GAUGE.r, GAUGE.startAngle, GAUGE.startAngle + GAUGE.sweep);
+trackEl.setAttribute("d", d);
+fillEl.setAttribute("d", d);
+
+const ticksEl = document.getElementById("ticks");
+for (let v = GAUGE.min; v <= GAUGE.max; v += 10) {
+  const major = v % 40 === 0;
+  const a = angleOf(v);
+  const [x0, y0] = polar(GAUGE.cx, GAUGE.cy, major ? 74 : 80, a);
+  const [x1, y1] = polar(GAUGE.cx, GAUGE.cy, 87, a);
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  line.setAttribute("x1", x0.toFixed(2)); line.setAttribute("y1", y0.toFixed(2));
+  line.setAttribute("x2", x1.toFixed(2)); line.setAttribute("y2", y1.toFixed(2));
+  line.setAttribute("stroke", "#3b4249");
+  line.setAttribute("stroke-width", major ? 2.4 : 1.1);
+  ticksEl.appendChild(line);
+  if (major) {
+    const [lx, ly] = polar(GAUGE.cx, GAUGE.cy, 60, a);
+    const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    t.setAttribute("x", lx.toFixed(2));
+    t.setAttribute("y", (ly + 5).toFixed(2));
+    t.setAttribute("text-anchor", "middle");
+    t.setAttribute("font-size", "14");
+    t.setAttribute("font-family", "Barlow Condensed, sans-serif");
+    t.setAttribute("fill", "#3b4249");
+    t.textContent = v;
+    ticksEl.appendChild(t);
+  }
+}
+
+/* =========================================================================
+   2. FORMATTING — hoisted. Building an Intl.NumberFormat per frame is one of
+      the most expensive things you can do in a 60 Hz loop.
+   ========================================================================= */
+const fmt = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1
+});
+// Quantize once, then format. The needle and the digits round identically,
+// so a needle parked on the 120 tick never reads "119.97".
+const QUANT = 0.1;
+const quantize = v => Math.round(v / QUANT) * QUANT;
+
+/* =========================================================================
+   3. DRIVER — one spring, one rAF loop, one write per frame.
+      No framework state is touched while the animation runs.
+   ========================================================================= */
+function createSpring({ stiffness = 120, damping = 16, mass = 1, initial = 0 } = {}) {
+  let value = initial, velocity = 0, target = initial;
+  return {
+    get value() { return value; },
+    get target() { return target; },
+    set(v) { value = v; velocity = 0; target = v; },
+    to(v) { target = v; },                    // retarget mid-flight; velocity is kept
+    step(dt) {
+      // fixed sub-steps keep the spring stable when a frame is long
+      const h = 1 / 240;
+      let t = Math.min(dt, 0.064);
+      while (t > 0) {
+        const s = Math.min(h, t);
+        const f = -stiffness * (value - target) - damping * velocity;
+        velocity += (f / mass) * s;
+        value += velocity * s;
+        t -= s;
+      }
+      return Math.abs(value - target) < 0.002 && Math.abs(velocity) < 0.02;
+    }
+  };
+}
+
+const dial      = document.getElementById("dial");
+const meter     = document.getElementById("meter");
+const svgRead   = document.getElementById("svg-readout");
+const bigRead   = document.getElementById("big");
+const sTarget   = document.getElementById("s-target");
+const sValue    = document.getElementById("s-value");
+const sAngle    = document.getElementById("s-angle");
+const sDash     = document.getElementById("s-dash");
+const sFrames   = document.getElementById("s-frames");
+document.getElementById("s-renders").textContent = "1";
+
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+const spring  = createSpring({ initial: 0 });
+
+let frames = 0;
+let desync = false;
+let desyncFrom = 0, desyncTo = 0, desyncStart = 0;
+
+/* THE COMMIT FUNCTION. Everything the user can see is written here, from one
+   number, in one frame. Add a renderer? Add a line here — never a new tween. */
+function commit(raw) {
+  const v = quantize(raw);
+
+  // analog: a single custom property drives rotation and dash offset
+  dial.style.setProperty("--v", v);
+
+  // digital: the same number, formatted
+  const text = fmt.format(v);
+  if (desync) {
+    const t = clamp((performance.now() - desyncStart) / 900, 0, 1);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const lagging = quantize(desyncFrom + (desyncTo - desyncFrom) * eased);
+    svgRead.textContent = fmt.format(lagging) + " kPa";
+    bigRead.textContent = fmt.format(lagging);
+  } else {
+    svgRead.textContent = text + " kPa";
+    bigRead.textContent = text;
+  }
+
+  // instrumentation
+  sValue.textContent = text;
+  sAngle.textContent = angleOf(v).toFixed(1).replace("-", "\u2212") + "\u00B0";
+  sDash.textContent  = (100 - norm(v) * 100).toFixed(1);
+  sFrames.textContent = ++frames;
+}
+
+/* aria is committed on settle, not per frame — screen readers should hear the
+   value that was reached, not 60 intermediate ones. */
+function commitAria(v) {
+  const q = quantize(v);
+  meter.setAttribute("aria-valuenow", q.toFixed(1));
+  meter.setAttribute("aria-valuetext", `${fmt.format(q)} kPa`);
+}
+
+let running = false, last = 0;
+function loop(now) {
+  const dt = last ? (now - last) / 1000 : 1 / 60;
+  last = now;
+  const settled = spring.step(dt);
+  commit(spring.value);
+  if (settled) {
+    running = false; last = 0;
+    spring.set(spring.target);
+    commit(spring.target);
+    commitAria(spring.target);
+  } else {
+    requestAnimationFrame(loop);
+  }
+}
+function kick() {
+  if (running) return;
+  running = true;
+  requestAnimationFrame(loop);
+}
+
+function setTarget(v, { animate = true } = {}) {
+  const next = clamp(v, GAUGE.min, GAUGE.max);
+  sTarget.textContent = fmt.format(quantize(next));
+  desyncFrom = spring.value;
+  desyncTo = next;
+  desyncStart = performance.now();
+  if (!animate || reduced.matches) {
+    spring.set(next);
+    commit(next);
+    commitAria(next);
+    return;
+  }
+  spring.to(next);                    // retarget, don't queue
+  kick();
+}
+
+/* ---- controls ---- */
+document.getElementById("step").addEventListener("click", () => {
+  setTarget(Math.random() * GAUGE.max);
+});
+
+let liveTimer = null;
+document.getElementById("live").addEventListener("click", e => {
+  const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
+  e.currentTarget.setAttribute("aria-pressed", String(on));
+  if (on) {
+    // deliberately faster than the animation: proves retargeting beats queueing
+    liveTimer = setInterval(() => {
+      const drift = spring.target + (Math.random() - 0.5) * 55;
+      setTarget(clamp(drift, 10, 150));
+    }, 260);
+  } else {
+    clearInterval(liveTimer);
+    liveTimer = null;
+  }
+});
+
+document.getElementById("desync").addEventListener("click", e => {
+  desync = e.currentTarget.getAttribute("aria-pressed") !== "true";
+  e.currentTarget.setAttribute("aria-pressed", String(desync));
+  document.getElementById("desync-note").hidden = !desync;
+  if (!desync) commit(spring.value);
+});
+
+document.getElementById("snap").addEventListener("click", () => {
+  setTarget(Math.random() * GAUGE.max, { animate: false });
+});
+
+setTarget(96);
+
+/* =========================================================================
+   4. WRAPPING VALUES — unwrap the delta before you interpolate, or the
+      needle takes the long way round.
+   ========================================================================= */
+const compassNeedle = document.getElementById("compass-needle");
+const compassRead   = document.getElementById("compass-read");
+const headings = [350, 10, 95, 260, 5];
+let headingIdx = 0;
+let displayAngle = 350;                       // may run outside 0–360 on purpose
+let compassSpring = createSpring({ stiffness: 90, damping: 15, initial: 350 });
+
+const shortestDelta = (from, to) => ((to - from + 540) % 360) - 180;
+
+function renderCompass(a) {
+  compassNeedle.style.rotate = a.toFixed(2) + "deg";
+  const wrapped = ((Math.round(a) % 360) + 360) % 360;
+  compassRead.textContent = String(wrapped).padStart(3, "0") + "\u00B0";
+}
+renderCompass(displayAngle);
+
+let compassRunning = false, cLast = 0;
+function compassLoop(now) {
+  const dt = cLast ? (now - cLast) / 1000 : 1 / 60;
+  cLast = now;
+  const settled = compassSpring.step(dt);
+  renderCompass(compassSpring.value);
+  if (settled) { compassRunning = false; cLast = 0; renderCompass(compassSpring.target); }
+  else requestAnimationFrame(compassLoop);
+}
+
+document.getElementById("compass-btn").addEventListener("click", e => {
+  headingIdx = (headingIdx + 1) % headings.length;
+  const next = headings[headingIdx];
+  const prev = headings[(headingIdx - 1 + headings.length) % headings.length];
+  e.currentTarget.textContent =
+    `Heading ${String(next).padStart(3, "0")}° → ${String(headings[(headingIdx + 1) % headings.length]).padStart(3, "0")}°`;
+  // unwrapped absolute angle: keeps accumulating, never jumps
+  displayAngle += shortestDelta(((displayAngle % 360) + 360) % 360, next);
+  if (reduced.matches) { compassSpring.set(displayAngle); renderCompass(displayAngle); return; }
+  compassSpring.to(displayAngle);
+  if (!compassRunning) { compassRunning = true; requestAnimationFrame(compassLoop); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORBIT / HUD-KIT — real-time telemetry components</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hud-kit.css">
+<link rel="stylesheet" href="components/hud-components.css">
+<style>
+/* ---------- specimen sheet ---------- */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--hud-void);
+  color: var(--hud-ink);
+  font-family: var(--hud-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding-top: 42px;
+}
+body::after {           /* paper grain, matching the printed plates */
+  content: "";
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px 90px; }
+
+/* transport bar */
+.bus {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+  display: flex; align-items: center; gap: 14px;
+  height: 42px; padding: 0 16px;
+  background: rgba(11,9,16,0.92);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--hud-line);
+  font-size: 10px; letter-spacing: var(--hud-track); text-transform: uppercase;
+}
+.bus .brand { font-family: var(--hud-face); font-size: 12px; letter-spacing: 0.18em; color: var(--hud-ink); white-space: nowrap; }
+.bus .spacer { flex: 1; }
+.bus button {
+  font: inherit; letter-spacing: var(--hud-track); text-transform: uppercase;
+  color: var(--hud-ink); background: transparent;
+  border: 1px solid var(--hud-line); padding: 5px 12px; cursor: pointer;
+}
+.bus button:hover, .bus button:focus-visible { border-color: var(--hud-halo); color: var(--hud-halo); }
+.bus input[type=range] { width: 96px; accent-color: var(--hud-halo); }
+.bus label { color: var(--hud-mute); display: flex; align-items: center; gap: 8px; }
+@media (max-width: 720px) { .bus .hide-s { display: none; } }
+
+/* hero console */
+.hero { padding: 52px 0 8px; }
+.eyebrow { color: var(--hud-mute); font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; }
+h1 {
+  font-family: var(--hud-face); font-weight: 500;
+  font-size: clamp(30px, 6.5vw, 62px); line-height: 0.98;
+  letter-spacing: -0.01em; margin: 12px 0 14px;
+}
+h1 em { font-style: normal; color: var(--hud-halo); }
+.lede { max-width: 62ch; color: var(--hud-mute); font-size: 13px; line-height: 1.75; }
+.lede b { color: var(--hud-ink); font-weight: 400; }
+
+.hero-grid { display: grid; grid-template-columns: 1.4fr 0.6fr; gap: 34px; align-items: end; }
+@media (max-width: 820px) { .hero-grid { grid-template-columns: 1fr; gap: 24px; } }
+
+.console {
+  display: grid; gap: 12px; margin: 30px 0 10px;
+  grid-template-columns: 1.15fr 1fr 1fr;
+}
+.console .span2 { grid-column: span 2; }
+.stack { display: grid; gap: 12px; }
+.row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 900px) {
+  .console { grid-template-columns: 1fr 1fr; }
+  .console .span2 { grid-column: span 2; }
+}
+@media (max-width: 620px) {
+  .console, .row-3 { grid-template-columns: 1fr; }
+  .console .span2 { grid-column: span 1; }
+}
+
+/* plates */
+.plate { margin-top: 68px; border-top: 1px solid var(--hud-line); padding-top: 26px; }
+.plate-head { text-align: center; margin-bottom: 30px; }
+.plate-head .n {
+  font-size: 11px; letter-spacing: 0.34em; color: var(--hud-halo);
+  text-transform: uppercase;
+}
+.plate-head h2 {
+  font-family: var(--hud-mono); font-weight: 400;
+  font-size: clamp(14px, 2.6vw, 19px); letter-spacing: 0.22em;
+  text-transform: uppercase; margin: 8px 0 4px;
+}
+.plate-head p { margin: 0; color: var(--hud-mute); font-size: 11px; letter-spacing: 0.1em; }
+
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(285px, 1fr)); }
+.cell { position: relative; cursor: copy; display: flex; flex-direction: column; }
+.cell > hud-panel { flex: 1; display: flex; flex-direction: column; }
+.cell > hud-panel > :not(.hud-panel-bar) { margin-block: auto; }
+.cell > hud-panel > hud-status { align-self: start; }
+.cell:focus-visible { outline: 1px solid var(--hud-halo); outline-offset: 3px; }
+.cell .tag {
+  display: flex; justify-content: space-between; gap: 8px;
+  margin-top: 11px; padding-top: 8px;
+  border-top: 1px dashed var(--hud-line);
+  font-size: 9.5px; letter-spacing: 0.1em; color: var(--hud-mute);
+}
+.cell .tag code { color: var(--hud-halo); font-family: var(--hud-mono); }
+.cell .tag code { white-space: nowrap; }
+/* plate 07: a wide glyph keeps instrument size instead of filling the panel */
+#p7 hud-glyph { max-width: 280px; margin-inline: auto; }
+#p8 hud-instrument { margin: 0; }
+.cell .copied {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: rgba(11,9,16,0.82); color: var(--hud-halo);
+  font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase;
+  opacity: 0; transition: opacity .18s; pointer-events: none;
+}
+.cell.hit .copied { opacity: 1; }
+
+/* docs */
+.docs { margin-top: 72px; border-top: 1px solid var(--hud-line); padding-top: 30px; }
+.docs h3 {
+  font-family: var(--hud-mono); font-weight: 400; font-size: 12px;
+  letter-spacing: 0.24em; text-transform: uppercase; color: var(--hud-halo);
+  margin: 30px 0 12px;
+}
+.docs p { color: var(--hud-mute); max-width: 70ch; line-height: 1.8; font-size: 12.5px; }
+.docs a { color: var(--hud-ink); text-decoration: none; border-bottom: 1px solid var(--hud-halo-dim); }
+.docs a:hover { color: var(--hud-halo); border-color: var(--hud-halo); }
+pre {
+  background: var(--hud-panel); border: 1px solid var(--hud-line-soft);
+  padding: 16px; overflow-x: auto; font-size: 11.5px; line-height: 1.7;
+  color: var(--hud-ink);
+}
+pre .c { color: var(--hud-mute); }
+pre .k { color: var(--hud-halo); }
+table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+td, th {
+  text-align: left; padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--hud-line-soft); vertical-align: top;
+}
+th { color: var(--hud-mute); font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; font-size: 9.5px; }
+td code { color: var(--hud-halo); }
+footer {
+  margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--hud-line);
+  color: var(--hud-mute); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+  display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+
+/* v2: render-rate control in the bus */
+.bus select {
+  background: var(--hud-panel);
+  color: var(--hud-ink);
+  border: 1px solid var(--hud-line);
+  font: inherit;
+  letter-spacing: var(--hud-track);
+  padding: 2px 4px;
+}
+</style>
+</head>
+<body>
+
+<div class="bus">
+  <span class="brand">ORBIT / HUD-KIT</span>
+  <span class="hide-s" style="color:var(--hud-mute)">TIME ENGINE</span>
+  <button id="transport" aria-pressed="true">PAUSE</button>
+  <label class="hide-s">RATE
+    <input id="rate" type="range" min="0.1" max="3" step="0.1" value="1" aria-label="Clock rate">
+    <span id="rateVal" style="color:var(--hud-ink)">1.0×</span>
+  </label>
+  <span class="spacer"></span>
+  <button id="hue" title="cycle the accent theme">HUE AMBER</button>
+  <label class="hide-s">FPS
+    <select id="fps" aria-label="Render frame rate">
+      <option value="30">30</option>
+      <option value="60" selected>60</option>
+      <option value="120">120</option>
+      <option value="0">MAX</option>
+    </select>
+  </label>
+  <hud-status id="sync" label="BUS SYNCED" meta="60 FPS" demo="breathe"></hud-status>
+</div>
+
+<div class="wrap">
+
+  <!-- ============ HERO: a working console, not a poster ============ -->
+  <header class="hero">
+   <div class="hero-grid">
+    <div>
+    <div class="eyebrow">56 live elements · svg + canvas custom elements · 60 fps</div>
+    <h1>Marks that <em>move</em><br>with the data.</h1>
+    <p class="lede">A component library for real-time dashboards, drawn in the language of instrument panels: hairline vectors, monospaced annotation, one accent that only brightens when something is happening. Every element below is <b>running right now</b> off a shared clock. Push your own numbers with <b>el.push(0.62)</b> and the mark redraws — no charting framework, no build step.</p>
+    </div>
+    <hud-panel label="SPECTRUM" tag="LIVE">
+      <hud-burst demo="noise"></hud-burst>
+      <hud-braille demo="ramp" label="SAMPLE WINDOW"></hud-braille>
+    </hud-panel>
+   </div>
+  </header>
+
+  <section class="console" aria-label="Example console">
+    <hud-panel label="STATION KEEPING" tag="NODE-07">
+      <hud-radar demo="walk"></hud-radar>
+    </hud-panel>
+
+    <div class="stack">
+      <hud-panel label="CORE LOAD" tag="CPU">
+        <hud-load-ring demo="breathe" label="LOAD" warn="0.8"></hud-load-ring>
+      </hud-panel>
+      <hud-panel label="THERMAL" tag="TMP">
+        <hud-meter demo="walk" label="INTAKE" unit="°C" max="90"></hud-meter>
+      </hud-panel>
+    </div>
+
+    <div class="stack">
+      <hud-panel label="LINK BUDGET" tag="RF">
+        <hud-arc demo="sine" label="DOWNLINK" unit="MBPS" max="240"></hud-arc>
+      </hud-panel>
+      <hud-panel label="ALERTS" tag="EVT">
+        <hud-status label="TELEMETRY" meta="NOMINAL" demo="breathe"></hud-status>
+        <div style="height:8px"></div>
+        <hud-status label="THRUSTER B" state="warn" meta="DRIFT 0.4" demo="spike" auto></hud-status>
+      </hud-panel>
+    </div>
+
+    <hud-panel class="span2" label="DOWNLINK THROUGHPUT" tag="STREAM-01">
+      <hud-sparkline demo="spike" label="RX" unit="MB/S" max="120"></hud-sparkline>
+    </hud-panel>
+
+    <hud-panel label="EVENT LOG" tag="SYSLOG">
+      <hud-log rows="5"></hud-log>
+    </hud-panel>
+
+    <hud-panel class="span2" label="BUS TELEMETRY" tag="TICKER">
+      <hud-ticker demo="walk" fields="LATENCY,LOSS,JITTER,QUEUE,RTT,DRIFT,PARITY"></hud-ticker>
+    </hud-panel>
+
+    <hud-panel label="POWER" tag="PWR">
+      <hud-readout demo="walk" label="BUS VOLTAGE" unit="V" max="12"></hud-readout>
+      <hud-readout demo="breathe" label="DRAW" unit="A" max="8"></hud-readout>
+      <hud-readout demo="spike" label="RESERVE" unit="%" max="100"></hud-readout>
+    </hud-panel>
+  </section>
+
+  <!-- ============ PLATES ============ -->
+
+  <section class="plate">
+    <div class="plate-head">
+      <div class="n">+ PLATE 01</div>
+      <h2>RADIAL INSTRUMENTS (6)</h2>
+      <p>Bounded values, headings, and swept space</p>
+    </div>
+    <div class="grid" id="p1"></div>
+  </section>
+
+  <section class="plate">
+    <div class="plate-head">
+      <div class="n">+ PLATE 02</div>
+      <h2>STREAM INSTRUMENTS (7)</h2>
+      <p>Values over time, windowed and ring-buffered</p>
+    </div>
+    <div class="grid" id="p2"></div>
+  </section>
+
+  <section class="plate">
+    <div class="plate-head">
+      <div class="n">+ PLATE 03</div>
+      <h2>FIELD INSTRUMENTS (4)</h2>
+      <p>Many small values at once — density, occupancy, fill</p>
+    </div>
+    <div class="grid" id="p3"></div>
+  </section>
+
+  <section class="plate">
+    <div class="plate-head">
+      <div class="n">+ PLATE 04</div>
+      <h2>TOPOLOGY INSTRUMENTS (4)</h2>
+      <p>Where the work is happening, and what it is connected to</p>
+    </div>
+    <div class="grid" id="p4"></div>
+  </section>
+
+  <section class="plate">
+    <div class="plate-head">
+      <div class="n">+ PLATE 05</div>
+      <h2>ANNOTATION (5)</h2>
+      <p>The chrome that makes a number legible</p>
+    </div>
+    <div class="grid" id="p5"></div>
+  </section>
+
+  <section class="plate">
+    <div class="plate-head">
+      <div class="n">+ PLATE 06</div>
+      <h2>GEO INSTRUMENTS (1)</h2>
+      <p>Where on the planet it is happening — drag to turn, tap to hold</p>
+    </div>
+    <div class="grid" id="p6"></div>
+  </section>
+
+  <section class="plate">
+    <div class="plate-head">
+      <div class="n">+ PLATE 07</div>
+      <h2>GLYPHS (3)</h2>
+      <p>One element, any artwork — register a glyph and wire it to the value</p>
+    </div>
+    <div class="grid" id="p7"></div>
+  </section>
+
+  <section class="plate">
+    <div class="plate-head">
+      <div class="n">+ PLATE 08</div>
+      <h2>UI COMPONENTS (28)</h2>
+      <p>The UI component pack — scales, levels, traces, fields, logic and the framed panel</p>
+    </div>
+    <div class="grid" id="p8"></div>
+  </section>
+
+  <!-- ============ DOCS ============ -->
+  <section class="docs">
+    <div class="plate-head" style="text-align:left">
+      <div class="n">+ USAGE</div>
+    </div>
+
+    <h3>Install</h3>
+    <p>Two files, no dependencies. Drop them in and the elements upgrade themselves — they are standard <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements">custom elements</a>, so they work in React, Vue, Svelte, Rails, or a plain HTML file.</p>
+<pre><span class="c">&lt;!-- once, in &lt;head&gt; --&gt;</span>
+&lt;link rel="stylesheet" href="hud-kit.css"&gt;
+&lt;script src="hud-kit.js" defer&gt;&lt;/script&gt;
+
+<span class="c">&lt;!-- anywhere in the page --&gt;</span>
+&lt;<span class="k">hud-panel</span> label="CORE LOAD" tag="CPU-01"&gt;
+  &lt;<span class="k">hud-load-ring</span> id="cpu" label="LOAD" warn="0.8" crit="0.95"&gt;&lt;/hud-load-ring&gt;
+&lt;/hud-panel&gt;</pre>
+
+    <h3>Feed it real data</h3>
+    <p>Every element keeps a ring buffer of normalised values (0–1). Push one value per update and the mark redraws on the next frame — the element never fetches anything itself, so it works the same behind <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API">WebSockets</a>, <a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events">Server-Sent Events</a>, or a polling loop.</p>
+<pre><span class="c">// one-shot: from a socket message</span>
+socket.onmessage = e =&gt; cpu.push(JSON.parse(e.data).load / 100);
+
+<span class="c">// or bind a source function — called on every tick</span>
+HUD.bind(cpu, () =&gt; store.getState().cpu);
+
+<span class="c">// transport control (a paused page is a still specimen sheet)</span>
+HUD.pause(); HUD.rate(0.4); HUD.play();</pre>
+
+    <h3>Attributes</h3>
+    <table>
+      <tr><th>Attribute</th><th>Default</th><th>What it does</th></tr>
+      <tr><td><code>label</code></td><td>per element</td><td>Caption drawn into the mark</td></tr>
+      <tr><td><code>unit</code></td><td>—</td><td>Suffix on the numeric readout</td></tr>
+      <tr><td><code>max</code></td><td><code>1</code></td><td>Scales 0–1 input to real units for display only</td></tr>
+      <tr><td><code>warn</code> / <code>crit</code></td><td><code>0.78</code> / <code>0.92</code></td><td>Thresholds; set <code>data-state</code> and recolour the signal</td></tr>
+      <tr><td><code>capacity</code></td><td><code>64</code></td><td>Ring buffer length — the width of the visible window</td></tr>
+      <tr><td><code>demo</code></td><td>off</td><td><code>walk</code>, <code>sine</code>, <code>breathe</code>, <code>noise</code>, <code>spike</code>, <code>ramp</code> — remove it in production</td></tr>
+    </table>
+
+    <h3>Theming</h3>
+    <p>All colour and type flows from eight <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/--*">custom properties</a> on <code>:root</code>. Override them and the whole kit follows — the components never hard-code a colour.</p>
+<pre>:root {
+  --hud-void: #0B0910;  <span class="c">/* plate */</span>
+  --hud-line: #2B2440;  <span class="c">/* hairline structure */</span>
+  --hud-ink:  #ECE8F7;  <span class="c">/* strokes + numerals */</span>
+  --hud-halo: #E8A93D;  <span class="c">/* the one accent */</span>
+  --hud-warn: #E0763A;
+  --hud-crit: #E0606B;
+}</pre>
+
+    <h3>Glyphs</h3>
+    <p><code>&lt;hud-glyph&gt;</code> draws registered artwork and wires it to the value. The three on plate 07 are registered in this page with <code>HUD.glyph(name, spec)</code>; a glyph pack is just a file of such calls. A glyph's lit parts take the accent, warn and crit of the committed value, like every other mark. <code>mode</code> reads the same parts as a <code>meter</code> (fill), a <code>point</code>er (one part) or a <code>scan</code> (an ambient run, no value). Register your own with <code>HUD.glyph(name, spec)</code>.</p>
+<pre>HUD.glyph(<span class="k">'tick-dial'</span>, {
+  viewBox: '0 0 40 40',
+  layers: [{ kind: 'cells', off: 'line', parts: [ <span class="c">/* one part per lit cell */</span> ] }]
+});
+
+&lt;<span class="k">hud-glyph</span> glyph="tick-dial" label="BACKUP" warn="0.9"&gt;&lt;/hud-glyph&gt;
+&lt;<span class="k">hud-glyph</span> glyph="tick-dial" mode="scan"&gt;&lt;/hud-glyph&gt;   <span class="c">&lt;!-- spinner --&gt;</span>
+
+backup.push(0.42);   <span class="c">// same push() as every element</span></pre>
+
+    <h3>UI components</h3>
+    <p>Plate 08 is <code>components/hud-components.js</code> + <code>components/hud-components.css</code>, an optional pack of 27 UI components and the <code>&lt;hud-instrument&gt;</code> framed-panel component, built on <code>HUD.kit()</code> so each keeps the spring, quantum, <code>data-signal</code> and warn / crit contracts. It adds a second ink, <code>--hud-cue</code>, for cursors and scales, eight theme presets (<code>data-hud-theme</code>) and a glow switch (<code>data-hud-glow</code>). The full wall is <code>examples/component-wall/</code>.</p>
+<pre><span class="c">&lt;!-- after hud-kit.js / hud-kit.css --&gt;</span>
+&lt;link rel="stylesheet" href="components/hud-components.css"&gt;
+&lt;script src="components/hud-components.js" defer&gt;&lt;/script&gt;
+
+&lt;<span class="k">hud-instrument</span> id="alt" label="ALTITUDE" unit="m" max="600" sides&gt;
+  &lt;<span class="k">hud-tape</span> span="80"&gt;&lt;/hud-tape&gt;
+&lt;/hud-instrument&gt;
+
+alt.push(0.42);   <span class="c">// relayed to the tape inside</span></pre>
+
+    <h3>Notes on behaviour</h3>
+    <p>One <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame">requestAnimationFrame</a> loop drives every element on the page at 60 fps, with data sampling on a separate 30 Hz clock &mdash; so <code>HUD.fps()</code> changes only how smooth the marks are, never how fast the data appears to move. Elements unsubscribe when removed from the DOM and stop rendering while scrolled out of the viewport. Under <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion">prefers-reduced-motion</a> the clock starts paused, easing is disabled and each mark renders a seeded, plausible dataset, so a still page still reads as instrumentation rather than an empty frame.</p>
+    <p>Every element holds one animated scalar and commits every surface from it in a single render &mdash; needle, arc, segments and digits are projections of the same quantized number, never separate tweens. Attribute writes and property writes are the same code path, so the marks react to <a href="https://react.dev/reference/react-dom/components#custom-html-elements">React</a>, <a href="https://vuejs.org/guide/extras/web-components.html">Vue</a> and <a href="https://svelte.dev/docs/svelte/custom-elements">Svelte</a> prop changes after mount. Value-bearing marks carry <a href="https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/meter_role"><code>role="meter"</code></a> with <code>aria-valuenow</code> committed on settle rather than sixty times a second.</p>
+  </section>
+
+  <footer>
+    <span>ORBIT / HUD-KIT v2.5.0 · 28 elements + 28 UI components · 60 fps</span>
+    <span>Chakra Petch + JetBrains Mono</span>
+    <span>Click any cell to copy its markup</span>
+  </footer>
+</div>
+
+<script src="hud-kit.js"></script>
+<script src="components/hud-components.js"></script>
+<script>
+/* ---------- specimen catalog: build the plates ---------- */
+var PLATES = {
+  p1: [
+    ['hud-dial',      'demo="walk" label="ATTITUDE" unit="DEG" max="360"',      'needle gauge, 210° sweep'],
+    ['hud-arc',       'demo="sine" label="DOWNLINK" unit="MBPS" max="240"',     'half-arc + numeral'],
+    ['hud-load-ring', 'demo="breathe" label="LOAD" warn="0.8"',                 'segmented load ring'],
+    ['hud-orbit',     'label="NODE-07"',                                        'orbital tracker'],
+    ['hud-radar',     '',                                                       'sweep + contacts'],
+    ['hud-burst',     'demo="noise"',                                           'radial spectrum']
+  ],
+  p2: [
+    ['hud-sparkline', 'demo="spike" label="RX" unit="MB/S" max="120"',          'streaming line, peak marker'],
+    ['hud-area',      'demo="walk" label="INGEST" unit="K/S" max="50"',         'filled stream + mean band'],
+    ['hud-bars',      'demo="noise" label="AUDIO-SIGNAL" unit="DB" max="60"',   'histogram / spectrum'],
+    ['hud-meter',     'demo="walk" label="BUS PRESSURE" unit="KPA" max="400"',  'segmented bar + threshold'],
+    ['hud-ribbon',    'demo="breathe" label="PHASE STACK"',                     'braided wave stack'],
+    ['hud-timeline',  'label="EVENT WINDOW · 24H"',                             'playhead + event pips'],
+    ['hud-ticker',    'demo="walk" fields="LAT,LOSS,JITTER,QUEUE,RTT"',         'scrolling value tape']
+  ],
+  p3: [
+    ['hud-matrix',    'demo="breathe" label="DENSITY FIELD"',                   '30×13 dot field'],
+    ['hud-heatgrid',  'demo="walk" label="SHARD OCCUPANCY"',                    '20×9 heat cells'],
+    ['hud-braille',   'demo="ramp" label="BUFFER FILL"',                        '64-dot fill strip'],
+    ['hud-sequence',  'label="PIPELINE STAGE"',                                 'stage glyph sequence']
+  ],
+  p4: [
+    ['hud-nodes',     'label="MESH"',                                           'peer ring + hop pulse'],
+    ['hud-cluster',   'demo="breathe" label="POOL CAPACITY"',                   'metaball capacity'],
+    ['hud-hexes',     'label="CELL ARRAY"',                                     '7-cell status comb'],
+    ['hud-tree',      'label="FANOUT"',                                         'branch signal splitter']
+  ],
+  p5: [
+    ['hud-readout',   'demo="walk" label="BUS VOLTAGE" unit="V" max="12"',      'label / value / delta'],
+    ['hud-status',    'label="ONLINE" meta="V6.0.21" demo="breathe"',           'state token + LED'],
+    ['hud-status',    'label="DEGRADED" state="crit" meta="ERR 0x290C"',        'critical state'],
+    ['hud-log',       'rows="6"',                                               'scrolling event log'],
+    ['hud-panel',     'label="MODULE-D9" tag="ID 8A42"',                        'bracketed frame']
+  ],
+  p6: [
+    ['hud-globe',     'demo label="CONTACTS" spin="6"',                         'wireframe globe · drag, flick, tap to hold']
+  ],
+  p7: [],
+  /* plate 08: components/hud-components.js. Marks here are bare — the panel carries the label */
+  p8: [
+    ['hud-tuner',     'bare demo="breathe" unit="MHz" from="48" to="96"',  'band scale · value → cursor',            'DIAL'],
+    ['hud-tape',      'bare demo="breathe" unit="m" max="600" span="80"',  'scrolling tape under a fixed pointer',   'ALTITUDE'],
+    ['hud-spectrum',  'bare demo="walk"',                                  'spectrum bins · peak hold · setLevels()', 'BAND I'],
+    ['hud-vu',        'bare demo="walk" warn="0.7" crit="0.9"',            'VU stack with peak hold · setLevels()',  'LEVEL'],
+    ['hud-faders',    'bare demo="walk"',                                  'mixer faders · setLevels()',             'FADER'],
+    ['hud-manifold',  'bare demo="walk"',                                  'channel bars + WINDOW strip',            'MANIFOLD'],
+    ['hud-knobs',     'bare demo="walk"',                                  'rotary knob bank · cols × rows',         'TRIM'],
+    ['hud-relay',     'bare demo="walk"',                                  'LED bank · value or setBits()',          'RELAY'],
+    ['hud-wave',      'bare demo="noise"',                                 'mirrored amplitude with playhead',       'REFLECT'],
+    ['hud-scope',     'bare demo="sine"',                                  'persistence oscilloscope',               'CARRIER'],
+    ['hud-waterfall', 'bare demo="breathe"',                               'scrolling spectrogram (canvas)',         'CHIRP'],
+    ['hud-eye',       'bare demo="breathe"',                               'eye diagram · value = opening',          'APERTURE'],
+    ['hud-lissajous', 'bare demo="breathe"',                               'Lissajous · value = phase',              'PHASE'],
+    ['hud-ridge',     'bare demo="walk"',                                  'history as ridgelines',                  'RIDGE'],
+    ['hud-flow',      'bare demo="breathe"',                               'streamlines and vortices · value = shear', 'SHEAR'],
+    ['hud-spindle',   'bare demo="sine"',                                  'twisted wireframe · value = twist',      'SPINDLE'],
+    ['hud-planet',    'bare',                                              'cratered body, tracked sites',           'CALDERA'],
+    ['hud-automaton', 'bare rule="90"',                                    '1-D cellular automaton · rule, rate',    'COLONY'],
+    ['hud-ladder',    'bare',                                              'ladder logic with scan line',            'CONTACT'],
+    ['hud-steps',     'bare bpm="112"',                                    'step sequencer with playhead',           'PULSE'],
+    ['hud-archive',   'bare',                                              'block fragment map',                     'ARCHIVE'],
+    ['hud-horizon',   'bare demo="breathe" range="45"',                    'attitude indicator · roll',              'ROLL'],
+    ['hud-compass',   'bare demo="breathe"',                               'compass rose · heading',                 'AZIMUTH'],
+    ['hud-polar',     'bare demo="walk"',                                  'polar scatter by bearing',               'BEARING'],
+    ['hud-rings',     'bare demo="sine"',                                  'value · mean · high as rings',           'RESERVE'],
+    ['hud-rank',      'bare demo="walk"',                                  'sorted window · live rank',              'RANK'],
+    ['hud-route',     'bare demo="walk"',                                  'waypoint track, turning points',         'ROUTE'],
+    ['hud-instrument', 'label="SPINDLE" unit="°" max="360" demo="sine" sides', 'framed panel: LOW / HIGH / trend / tabs', 'FRAME']
+  ]
+};
+
+/* plate 07: three simple glyphs, registered here, to show <hud-glyph>.
+   Any artwork registers the same way (see README, "Registering a glyph"). */
+(function () {
+  var ticks = [], bars = [], dots = [];
+  for (var i = 0; i < 16; i++) {
+    var a = (i / 16) * Math.PI * 2 - Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
+    ticks.push({ line: [20 + c * 12, 20 + sn * 12, 20 + c * 18, 20 + sn * 18], paint: 'stroke', width: 2.2, cap: 'round' });
+  }
+  for (var j = 0; j < 8; j++) bars.push({ rect: [2 + j * 7, 26 - j * 3, 5, 4 + j * 3, 1] });
+  for (var k = 0; k < 10; k++) {
+    var b = (k / 10) * Math.PI * 2 - Math.PI / 2;
+    dots.push({ circle: [20 + Math.cos(b) * 14, 20 + Math.sin(b) * 14, 2.6] });
+  }
+  HUD.glyph('tick-dial', { title: 'Tick dial', note: 'sixteen-tick ring · meter', viewBox: '0 0 40 40',
+    layers: [{ kind: 'static', tone: 'line', parts: [{ circle: [20, 20, 6], paint: 'stroke', width: 1.2 }] },
+             { kind: 'cells', off: 'line', parts: ticks }] });
+  HUD.glyph('step-bars', { title: 'Step bars', note: 'eight rising bars · meter', viewBox: '0 0 58 30',
+    layers: [{ kind: 'cells', off: 'line', parts: bars }] });
+  HUD.glyph('dot-spinner', { title: 'Dot spinner', note: 'ten-dot ring · scan', mode: 'scan', viewBox: '0 0 40 40',
+    layers: [{ kind: 'cells', off: 'line', rate: 10, tail: 4, parts: dots }] });
+})();
+PLATES.p7.push(['hud-glyph', 'glyph="tick-dial" demo="breathe" warn="0.8"', 'sixteen-tick ring · meter', 'tick-dial', 'GLYPH']);
+PLATES.p7.push(['hud-glyph', 'glyph="step-bars" demo="walk"', 'eight rising bars · meter', 'step-bars', 'GLYPH']);
+PLATES.p7.push(['hud-glyph', 'glyph="dot-spinner"', 'ten-dot ring · scan (spinner)', 'dot-spinner', 'GLYPH']);
+
+var counter = 0;
+Object.keys(PLATES).forEach(function (id) {
+  var host = document.getElementById(id);
+  PLATES[id].forEach(function (row) {
+    var tag = row[0], attrs = row[1], note = row[2], title = row[3], id = row[4];
+    var markup = '<' + tag + (attrs ? ' ' + attrs : '') + '></' + tag + '>';
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.tabIndex = 0;
+    cell.setAttribute('role', 'button');
+    cell.setAttribute('aria-label', 'Copy markup for ' + tag);
+
+    var panel = document.createElement('hud-panel');
+    panel.setAttribute('label', title || tag.replace('hud-', ''));
+    panel.setAttribute('tag', id || 'EL-' + String(++counter).padStart(2, '0'));
+    panel.innerHTML = tag === 'hud-panel'
+      ? '<hud-readout demo="sine" label="SIGNAL" unit="DB" max="60"></hud-readout><hud-braille demo="ramp" label="SYNC"></hud-braille>'
+      : tag === 'hud-instrument'
+      ? markup.replace('></hud-instrument>', '><hud-spindle></hud-spindle></hud-instrument>')
+      : markup;
+
+    var tagline = document.createElement('div');
+    tagline.className = 'tag';
+    /* textContent, not innerHTML: plate 07's notes come from the glyph
+       registry, which pages can write to */
+    var code = document.createElement('code'), what = document.createElement('span');
+    code.textContent = '<' + tag + (tag === 'hud-glyph' ? ' glyph="' + title + '"' : '') + '>';
+    what.textContent = note;
+    tagline.append(code, what);
+
+    var flash = document.createElement('div');
+    flash.className = 'copied';
+    flash.textContent = 'COPIED';
+
+    cell.append(panel, tagline, flash);
+    host.appendChild(cell);
+
+    function copy() {
+      (navigator.clipboard ? navigator.clipboard.writeText(markup) : Promise.reject())
+        .catch(function () {})
+        .finally(function () {
+          cell.classList.add('hit');
+          setTimeout(function () { cell.classList.remove('hit'); }, 700);
+        });
+    }
+    /* a tap or key press on an interactive mark (the globe) is for the mark, not a copy */
+    var own = function (e) { return e.target.closest && e.target.closest('hud-globe'); };
+    cell.addEventListener('click', function (e) { if (!own(e)) copy(); });
+    cell.addEventListener('keydown', function (e) {
+      if (own(e)) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copy(); }
+    });
+  });
+});
+
+/* ---------- transport ---------- */
+var btn = document.getElementById('transport');
+btn.textContent = HUD.clock.running ? 'PAUSE' : 'PLAY';
+btn.addEventListener('click', function () {
+  HUD.clock.running ? HUD.pause() : HUD.play();
+  btn.textContent = HUD.clock.running ? 'PAUSE' : 'PLAY';
+  btn.setAttribute('aria-pressed', String(HUD.clock.running));
+});
+var rate = document.getElementById('rate'), rateVal = document.getElementById('rateVal');
+rate.addEventListener('input', function () {
+  HUD.rate(+rate.value);
+  rateVal.textContent = (+rate.value).toFixed(1) + '×';
+});
+
+/* live frame-rate readout + render-rate control (v2) */
+var fpsSel = document.getElementById('fps'), sync = document.getElementById('sync');
+if (fpsSel) fpsSel.addEventListener('change', function () { HUD.fps(+fpsSel.value); });
+setInterval(function () {
+  if (!sync) return;
+  var s = HUD.stats();
+  sync.setAttribute('meta', (s.running ? s.fps : 0) + ' FPS');
+}, 500);
+
+/* ---- accent theme rotation: AMBER (default) → TEAL → RED → WHITE → AMBER.
+   Themes are plain custom-property overrides on :root — the documented
+   theming path; the library is untouched. AMBER clears the overrides to
+   prove the stylesheet defaults really are amber. Each theme also retunes
+   warn/crit so thresholds never collide with the accent hue. */
+(function () {
+  var THEMES = [
+    { name: 'AMBER' },   // stylesheet defaults
+    { name: 'TEAL',  vars: { '--hud-halo': '#5FC9BE', '--hud-halo-dim': '#2F665F',
+                             '--hud-warn': '#E0A33A', '--hud-crit': '#E0606B' } },
+    { name: 'RED',   vars: { '--hud-halo': '#E06868', '--hud-halo-dim': '#7A3535',
+                             '--hud-warn': '#E0A33A', '--hud-crit': '#F2EFE6' } },
+    { name: 'WHITE', vars: { '--hud-halo': '#EDEAE2', '--hud-halo-dim': '#767268',
+                             '--hud-warn': '#E0A33A', '--hud-crit': '#E0606B' } }
+  ];
+  var KEYS = ['--hud-halo', '--hud-halo-dim', '--hud-warn', '--hud-crit'];
+  var i = 0, btn = document.getElementById('hue'), root = document.documentElement;
+  if (btn) btn.addEventListener('click', function () {
+    i = (i + 1) % THEMES.length;
+    var t = THEMES[i];
+    KEYS.forEach(function (k) {
+      if (t.vars) root.style.setProperty(k, t.vars[k]);
+      else root.style.removeProperty(k);
+    });
+    btn.textContent = 'HUE ' + t.name;
+  });
+})();
+</script>
+</body>
+</html>

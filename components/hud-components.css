@@ -1,0 +1,252 @@
+/* ============================================================
+   ORBIT / HUD-KIT  —  UI component pack
+   v1.0.0 · pairs with hud-components.js · load after hud-kit.css
+   ============================================================ */
+
+/* ---------- the second ink ----------
+   --hud-cue draws cursors, scales, markers and the frame's trend dot.
+   The accent (--hud-halo) keeps its one job: claiming live data. */
+:root {
+  --hud-cue:      #3FC6E8;
+  --hud-cue-dim:  #1E5566;
+}
+
+.hud-cue   { fill: none; stroke: var(--hud-cue); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.hud-cue-f { fill: var(--hud-cue); stroke: none; }
+.hud-t.cue { fill: var(--hud-cue); }
+
+/* a mark that has not seen data dims its cue ink with its accent */
+[data-signal="none"] .hud-cue   { stroke: var(--hud-cue-dim); }
+[data-signal="none"] .hud-cue-f { fill: var(--hud-cue-dim); }
+
+/* ---------- element chrome ---------- */
+hud-tuner, hud-tape, hud-spectrum, hud-vu, hud-faders, hud-manifold, hud-knobs, hud-relay,
+hud-wave, hud-scope, hud-waterfall, hud-eye, hud-lissajous, hud-ridge,
+hud-flow, hud-spindle, hud-planet, hud-automaton, hud-ladder, hud-steps, hud-archive,
+hud-horizon, hud-compass, hud-polar, hud-rings, hud-rank, hud-route {
+  display: block;
+  width: 100%;
+  color: var(--hud-halo);
+  contain: layout paint style;
+}
+:is(hud-tuner, hud-tape, hud-spectrum, hud-vu, hud-faders, hud-manifold, hud-knobs, hud-relay,
+hud-wave, hud-scope, hud-waterfall, hud-eye, hud-lissajous, hud-ridge,
+hud-flow, hud-spindle, hud-planet, hud-automaton, hud-ladder, hud-steps, hud-archive,
+hud-horizon, hud-compass, hud-polar, hud-rings, hud-rank, hud-route) > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: var(--hud-mark-max, 240px);
+  overflow: visible;
+}
+hud-tuner, hud-relay, hud-knobs { --hud-mark-max: 120px; }
+hud-tape, hud-vu { --hud-mark-max: 320px; }
+
+/* ---------- pre-upgrade placeholders (mirror each viewBox) ---------- */
+:is(hud-tuner, hud-tape, hud-spectrum, hud-vu, hud-faders, hud-manifold, hud-knobs, hud-relay,
+hud-wave, hud-scope, hud-waterfall, hud-eye, hud-lissajous, hud-ridge,
+hud-flow, hud-spindle, hud-planet, hud-automaton, hud-ladder, hud-steps, hud-archive,
+hud-horizon, hud-compass, hud-polar, hud-rings, hud-rank, hud-route):not(:defined) {
+  max-height: var(--hud-mark-max, 240px);
+}
+hud-tuner:not(:defined)                                       { aspect-ratio: 160 / 44; }
+hud-tape:not(:defined)                                        { aspect-ratio: 64 / 120; }
+hud-vu:not(:defined)                                          { aspect-ratio: 100 / 112; }
+hud-faders:not(:defined)                                      { aspect-ratio: 100 / 80; }
+hud-knobs:not(:defined)                                       { aspect-ratio: var(--hud-ratio, 120 / 31); }
+hud-relay:not(:defined)                                       { aspect-ratio: 160 / 30; }
+hud-wave:not(:defined)                                        { aspect-ratio: 160 / 52; }
+hud-scope:not(:defined), hud-eye:not(:defined),
+hud-route:not(:defined)                                       { aspect-ratio: 160 / 60; }
+hud-archive:not(:defined)                                     { aspect-ratio: 160 / 50; }
+hud-spectrum:not(:defined), hud-waterfall:not(:defined),
+hud-ridge:not(:defined), hud-flow:not(:defined),
+hud-automaton:not(:defined), hud-ladder:not(:defined),
+hud-steps:not(:defined), hud-rank:not(:defined)               { aspect-ratio: 160 / 70; }
+hud-manifold:not(:defined)                                    { aspect-ratio: 160 / 72; }
+hud-lissajous:not(:defined), hud-spindle:not(:defined),
+hud-planet:not(:defined), hud-horizon:not(:defined),
+hud-compass:not(:defined), hud-polar:not(:defined),
+hud-rings:not(:defined)                                       { aspect-ratio: 100 / 100; }
+/* inside a frame the header band is cropped (bare) — 9 units shorter */
+hud-instrument :is(hud-lissajous, hud-spindle, hud-planet, hud-horizon, hud-compass, hud-polar, hud-rings):not(:defined) { aspect-ratio: 100 / 91; }
+
+/* ---------- hud-instrument : the framed panel ---------- */
+hud-instrument {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head head head" "l body r" "foot foot foot";
+  gap: 8px 8px;
+  padding: 10px 12px 9px;
+  background: var(--hud-panel);
+  border: 1px solid var(--hud-line-soft);
+  font-family: var(--hud-mono);
+  color: var(--hud-ink);
+  contain: layout paint style;
+  container-type: inline-size;
+  overflow: hidden;
+  min-width: 0;
+}
+hud-instrument:not(:defined) { min-height: 120px; }
+hud-instrument::before, hud-instrument::after {
+  content: "";
+  position: absolute;
+  width: 8px; height: 8px;
+  border: 1px solid var(--hud-cue);
+  opacity: 0.8;
+  pointer-events: none;
+}
+hud-instrument::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+hud-instrument::after  { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+hud-instrument > * { grid-area: body; min-width: 0; align-self: center; }
+hud-instrument > .gi-head { grid-area: head; }
+hud-instrument > .gi-l    { grid-area: l; }
+hud-instrument > .gi-r    { grid-area: r; }
+hud-instrument > .gi-foot { grid-area: foot; }
+
+hud-instrument .gi-head {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--hud-line-soft);
+  min-width: 0;
+}
+hud-instrument .gi-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 10px;
+  border-left: 1px solid var(--hud-line);
+  white-space: nowrap;
+}
+hud-instrument .gi-cell:first-child { padding-left: 0; border-left: 0; }
+hud-instrument .k {
+  font-size: 9px;
+  letter-spacing: var(--hud-track);
+  text-transform: uppercase;
+  color: var(--hud-mute);
+}
+hud-instrument .gi-main .k { color: var(--hud-ink); }
+hud-instrument .v {
+  font-family: var(--hud-face);
+  font-size: 15px;
+  line-height: 1.1;
+  color: var(--hud-ink);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+hud-instrument .gi-main .v { font-size: 22px; }
+hud-instrument .gi-row { display: flex; align-items: baseline; gap: 6px; }
+hud-instrument .u { font-size: 10px; color: var(--hud-mute); }
+hud-instrument .gi-trend { flex: 1; min-width: 70px; }
+hud-instrument .gi-krow { display: flex; justify-content: space-between; gap: 8px; }
+hud-instrument .gi-code { color: var(--hud-cue); }
+hud-instrument .gi-spark { display: block; width: 100%; height: 16px; margin-top: 2px; overflow: visible; }
+
+hud-instrument .gi-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 26px;
+}
+hud-instrument .gi-meter { display: block; width: 12px; flex: 1; min-height: 60px; }
+
+hud-instrument .gi-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+}
+hud-instrument .gi-tab {
+  font: inherit;
+  min-width: 20px;
+  padding: 2px 5px;
+  border: 0;
+  background: color-mix(in srgb, var(--hud-line) 70%, transparent);
+  color: var(--hud-mute);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+hud-instrument .gi-tab[aria-pressed="true"] { background: var(--hud-cue); color: var(--hud-void); }
+hud-instrument .gi-tab:focus-visible { outline: 1px solid var(--hud-cue); outline-offset: 1px; }
+hud-instrument .gi-foot .k { margin-left: 8px; }
+hud-instrument .gi-rail { flex: 1; height: 8px; display: block; min-width: 30px; }
+
+hud-instrument[data-signal="none"] .gi-main .v { color: var(--hud-mute); }
+hud-instrument[data-state="warn"] .gi-main .v { color: var(--hud-warn); }
+hud-instrument[data-state="crit"] .gi-main .v { color: var(--hud-crit); }
+
+/* narrow frames keep the headline and drop the trend first (after the
+   .gi-cell rule above, which these must outrank) */
+@container (max-width: 300px) { hud-instrument .gi-trend { display: none; } }
+@container (max-width: 200px) { hud-instrument .gi-cell:not(.gi-main) { display: none; } }
+
+/* ---------- theme presets ----------
+   Set data-hud-theme on any container (or <html>). Amber is the
+   stylesheet default, so "amber" is simply no attribute. */
+[data-hud-theme] { background: var(--hud-void); color: var(--hud-ink); }
+[data-hud-theme="phosphor"] {
+  --hud-void: #050A06; --hud-plate: #08100A; --hud-panel: #0B150E;
+  --hud-line: #1D3524; --hud-line-soft: #122219;
+  --hud-ink: #D6F5DB; --hud-mute: #5E8A66;
+  --hud-halo: #5BEA7A; --hud-halo-dim: #2A6B38; --hud-warn: #E8D25A; --hud-crit: #F06A5A;
+  --hud-cue: #B8F7C6; --hud-cue-dim: #3F6E4A;
+}
+[data-hud-theme="whiteout"] {
+  --hud-void: #E6E5E0; --hud-plate: #EFEEE9; --hud-panel: #F8F7F3;
+  --hud-line: #C6C3B9; --hud-line-soft: #DCD9D0;
+  --hud-ink: #1E1D1A; --hud-mute: #77736A;
+  --hud-halo: #2B2A26; --hud-halo-dim: #A19D93; --hud-warn: #C9671C; --hud-crit: #C23B3B;
+  --hud-cue: #1C7DA8; --hud-cue-dim: #9DB9C7;
+}
+[data-hud-theme="neon"] {
+  --hud-void: #0A0612; --hud-plate: #0E0918; --hud-panel: #140C21;
+  --hud-line: #2E1E45; --hud-line-soft: #1D1430;
+  --hud-ink: #F4E9FF; --hud-mute: #8A75A8;
+  --hud-halo: #FF3FA4; --hud-halo-dim: #7A1F52; --hud-warn: #FFB13F; --hud-crit: #FF5A5A;
+  --hud-cue: #3FE8F0; --hud-cue-dim: #1B5E66;
+}
+[data-hud-theme="sodium"] {
+  --hud-void: #0A0907; --hud-plate: #100D09; --hud-panel: #16120C;
+  --hud-line: #33281A; --hud-line-soft: #211A11;
+  --hud-ink: #F6E9D6; --hud-mute: #8C7A62;
+  --hud-halo: #F28C28; --hud-halo-dim: #7A4614; --hud-warn: #F2C230; --hud-crit: #F0564A;
+  --hud-cue: #2FD1B5; --hud-cue-dim: #17594D;
+}
+[data-hud-theme="signal"] {
+  --hud-void: #0C0607; --hud-plate: #12090A; --hud-panel: #190D0F;
+  --hud-line: #3A1C20; --hud-line-soft: #261215;
+  --hud-ink: #F6E7E4; --hud-mute: #957170;
+  --hud-halo: #F04848; --hud-halo-dim: #7A2424; --hud-warn: #F0A03A; --hud-crit: #FFD24A;
+  --hud-cue: #E8E4DA; --hud-cue-dim: #6E6A62;
+}
+[data-hud-theme="lamp"] {
+  --hud-void: #0C0904; --hud-plate: #120D06; --hud-panel: #181109;
+  --hud-line: #3A2C14; --hud-line-soft: #24190C;
+  --hud-ink: #FFF0D2; --hud-mute: #9A8256;
+  --hud-halo: #FFB547; --hud-halo-dim: #7E5320; --hud-warn: #FF8A3D; --hud-crit: #FF5E4D;
+  --hud-cue: #FFE2A8; --hud-cue-dim: #7A6440;
+}
+[data-hud-theme="paper"] {
+  --hud-void: #EDE6D6; --hud-plate: #F2ECDF; --hud-panel: #F8F3E8;
+  --hud-line: #CFC5AE; --hud-line-soft: #E0D8C5;
+  --hud-ink: #1B1A17; --hud-mute: #6F685A;
+  --hud-halo: #1B1A17; --hud-halo-dim: #A0977F; --hud-warn: #C26A1E; --hud-crit: #B8322E;
+  --hud-cue: #2D5BD1; --hud-cue-dim: #A8B6DA;
+}
+
+/* ---------- glow ----------
+   data-hud-glow="bright" | "overdrive" on any container. A filter on a
+   live SVG costs a repaint per frame, so it is opt-in. */
+[data-hud-glow="bright"] svg[aria-hidden="true"] {
+  filter: drop-shadow(0 0 1.2px color-mix(in srgb, var(--hud-halo) 70%, transparent));
+}
+[data-hud-glow="overdrive"] svg[aria-hidden="true"] {
+  filter: drop-shadow(0 0 1px var(--hud-halo)) drop-shadow(0 0 4px color-mix(in srgb, var(--hud-halo) 55%, transparent)) saturate(1.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-hud-glow] svg[aria-hidden="true"] { filter: none; }
+}

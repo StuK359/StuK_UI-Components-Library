@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hud-globe bench</title>
+<!-- Fixture for test_globe.py. No webfonts and no network: the suite fails on any console error.
+     Globals the suite uses (by element id): g, d, slot; plus `early`, made before the kit loads. -->
+<link rel="stylesheet" href="../hud-kit.css">
+<style>
+html,body{margin:0;background:var(--hud-void);color:var(--hud-ink)}
+body{padding:20px;min-height:2400px}          /* taller than any test viewport: the touch test needs a page that scrolls */
+.box{width:400px;margin-bottom:20px}
+</style>
+</head>
+<body>
+<div class="box"><hud-globe id="g" spin="20"></hud-globe></div>
+<div class="box"><hud-globe id="d" demo></hud-globe></div>
+<div class="box" id="slot"></div>
+<script>
+/* created and given data before the definition exists: the upgrade must keep it */
+var early=document.createElement('hud-globe');
+early.points=[{lon:-122.3,lat:47.6,value:.8,size:.5,label:'EARLY'}];
+</script>
+<script src="../hud-kit.js"></script>
+</body>
+</html>
