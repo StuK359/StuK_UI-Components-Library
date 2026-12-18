@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UI components — HUD-KIT component wall</title>
+<title>Component wall — StuK UI Components Library</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
@@ -70,73 +70,161 @@ body { min-height: 100vh; }
 .wall hud-instrument { grid-template-rows: auto minmax(0, 1fr) auto; padding: 8px 10px 7px; }
 .tile { overflow: hidden; }
 .wall hud-instrument .gi-main .v { font-size: 19px; }
+
+/* core elements sit in their own <hud-panel>; let the mark fill it */
+.wall hud-panel.core { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; margin: 0; }
+.wall hud-panel.core > :not(.hud-panel-bar) { flex: 1 1 auto; min-height: 0; --hud-mark-max: 100%; }
+.wall hud-panel.core > hud-readout, .wall hud-panel.core > hud-status,
+.wall hud-panel.core > hud-ticker { flex: 0 0 auto; }
+.wall hud-panel.core > hud-panel { flex: 1 1 auto; }
 </style>
 </head>
 <body>
 <header class="bar">
-  <h1>UI <span>COMPONENTS</span></h1>
+  <h1>COMPONENT <span>WALL</span></h1>
   <div class="grp" id="themes" role="group" aria-label="Theme"><b>THEME</b></div>
   <div class="grp" id="glow" role="group" aria-label="Glow"><b>GLOW</b></div>
   <span class="sp"></span>
   <div class="grp">
+    <button id="sort" type="button" aria-pressed="true">SORTED</button>
     <button id="shuffle" type="button">SHUFFLE</button>
     <button id="play" type="button" aria-pressed="true">PAUSE</button>
   </div>
 </header>
 
-<main class="wall" id="wall" aria-label="UI component wall"></main>
+<main class="wall" id="wall" aria-label="Component wall: every element and UI component"></main>
 
 <script src="../../hud-kit.js"></script>
 <script src="../../components/hud-components.js"></script>
 <script>
-/* [tag, attributes, columns, rows, frame]
-   frame = attributes for a <hud-instrument> around the mark (it takes the
-   label / feed); null = a plain tile with the mark's own header */
+/* Glyphs for <hud-glyph>: the same three originals the catalog registers */
+(function () {
+  var ticks = [], bars = [], dots = [];
+  for (var i = 0; i < 16; i++) {
+    var a = (i / 16) * Math.PI * 2 - Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
+    ticks.push({ line: [20 + c * 12, 20 + sn * 12, 20 + c * 18, 20 + sn * 18], paint: 'stroke', width: 2.2, cap: 'round' });
+  }
+  for (var j = 0; j < 8; j++) bars.push({ rect: [2 + j * 7, 26 - j * 3, 5, 4 + j * 3, 1] });
+  for (var k = 0; k < 10; k++) {
+    var b = (k / 10) * Math.PI * 2 - Math.PI / 2;
+    dots.push({ circle: [20 + Math.cos(b) * 14, 20 + Math.sin(b) * 14, 2.6] });
+  }
+  HUD.glyph('tick-dial', { title: 'Tick dial', viewBox: '0 0 40 40',
+    layers: [{ kind: 'static', tone: 'line', parts: [{ circle: [20, 20, 6], paint: 'stroke', width: 1.2 }] },
+             { kind: 'cells', off: 'line', parts: ticks }] });
+  HUD.glyph('step-bars', { title: 'Step bars', viewBox: '0 0 58 30',
+    layers: [{ kind: 'cells', off: 'line', parts: bars }] });
+  HUD.glyph('dot-spinner', { title: 'Dot spinner', mode: 'scan', viewBox: '0 0 40 40',
+    layers: [{ kind: 'cells', off: 'line', rate: 10, tail: 4, parts: dots }] });
+})();
+
+/* The whole library on one wall, sorted by what each mark does.
+   [tag, attributes, columns, rows, frame]
+   frame: a string  = attributes for a <hud-instrument> around the mark (UI component pack)
+          'panel:L|T' = a <hud-panel label=L tag=T> around the mark (core element)
+          null        = a plain tile; the mark draws its own header (UI component pack) */
 var WALL = [
+  /* ---- gauges and scales ---- */
+  ['hud-dial',      'demo="walk" label="ATTITUDE" unit="DEG" max="360"', 2, 5, 'panel:ATTITUDE|DIAL'],
+  ['hud-arc',       'demo="sine" label="DOWNLINK" unit="MBPS" max="240"', 2, 4, 'panel:LINK|ARC'],
+  ['hud-load-ring', 'demo="breathe" label="LOAD" warn="0.8"', 2, 5, 'panel:CORE LOAD|CPU'],
   ['hud-spindle',   '', 3, 6, 'label="SPINDLE" unit="°" max="360" demo="sine" sides'],
-  ['hud-flow',      '', 4, 4, 'label="SHEAR" unit="m/s" max="20" demo="breathe"'],
-  ['hud-automaton', 'rate="9"', 3, 4, 'label="COLONY" unit="gen" max="64" demo="ramp"'],
-  ['hud-ladder',    '', 3, 4, 'label="CONTACT" unit="st" max="12" demo="walk"'],
-  ['hud-horizon',   'range="45"', 2, 5, 'label="ROLL" unit="°" max="90" demo="breathe" sides foot="none"'],
-  ['hud-planet',    '', 3, 5, 'label="CALDERA" unit="°" max="360" demo="walk" sides foot="none"'],
-  ['hud-eye',       '', 3, 4, 'label="APERTURE" unit="mV" max="120" demo="breathe"'],
-  ['hud-rank',      '', 3, 4, 'label="RANK" unit="idx" max="32" demo="walk"'],
-  ['hud-rings',     '', 2, 4, 'label="RESERVE" unit="%" max="100" demo="sine" sides foot="none"'],
   ['hud-tape',      'span="80"', 2, 7, 'label="ALTITUDE" unit="m" max="600" demo="breathe" foot="none"'],
-  ['hud-manifold',  '', 3, 4, 'label="MANIFOLD" unit="kPa" max="100" demo="walk" foot="none"'],
-  ['hud-vu',        '', 2, 6, 'label="LEVEL" unit="dB" max="12" demo="walk" foot="window"'],
-  ['hud-steps',     'bpm="112"', 3, 4, 'label="PULSE" unit="st" max="16" demo="ramp"'],
-  ['hud-spectrum',  '', 3, 4, 'label="BAND I" unit="dB" max="24" demo="walk" foot="window"'],
+  ['hud-horizon',   'range="45"', 2, 5, 'label="ROLL" unit="°" max="90" demo="breathe" sides foot="none"'],
+  ['hud-rings',     '', 2, 4, 'label="RESERVE" unit="%" max="100" demo="sine" sides foot="none"'],
+  ['hud-compass',   'label="AZIMUTH" demo="breathe"', 2, 4, null],
+  ['hud-glyph',     'glyph="tick-dial" demo="breathe" warn="0.8" label="TICK DIAL"', 2, 4, 'panel:TICK DIAL|GLYPH'],
   ['hud-tuner',     'label="DIAL" unit="MHz" from="48" to="96" demo="breathe"', 3, 2, null],
   ['hud-knobs',     'label="TRIM" unit="dB" max="12" demo="walk"', 3, 2, null],
   ['hud-knobs',     'label="TRIM" unit="dB" max="12" cols="3" rows="4" demo="sine"', 2, 4, null],
+
+  /* ---- levels and bars ---- */
+  ['hud-meter',     'demo="walk" label="BUS PRESSURE" unit="KPA" max="400"', 3, 2, 'panel:PRESSURE|BUS'],
+  ['hud-braille',   'demo="ramp" label="BUFFER FILL"', 3, 2, 'panel:BUFFER|FILL'],
+  ['hud-vu',        '', 2, 6, 'label="LEVEL" unit="dB" max="12" demo="walk" foot="window"'],
+  ['hud-faders',    'label="FADER" unit="%" max="100" demo="walk"', 2, 3, null],
+  ['hud-manifold',  '', 3, 4, 'label="MANIFOLD" unit="kPa" max="100" demo="walk" foot="none"'],
+  ['hud-spectrum',  '', 3, 4, 'label="BAND I" unit="dB" max="24" demo="walk" foot="window"'],
+  ['hud-bars',      'demo="noise" label="AUDIO-SIGNAL" unit="DB" max="60"', 3, 4, 'panel:AUDIO|BARS'],
+  ['hud-burst',     'demo="noise"', 2, 4, 'panel:SPECTRUM|BURST'],
+  ['hud-glyph',     'glyph="step-bars" demo="walk" label="STEP BARS"', 2, 3, 'panel:STEP BARS|GLYPH'],
   ['hud-relay',     'label="RELAY" count="24" demo="walk"', 3, 1, null],
-  ['hud-waterfall', 'label="CHIRP" unit="kHz" max="20" demo="breathe"', 3, 3, null],
-  ['hud-archive',   'label="ARCHIVE"', 3, 2, null],
+  ['hud-relay',     'label="BUS" count="16" demo="sine"', 2, 1, null],
+
+  /* ---- streams and traces ---- */
+  ['hud-sparkline', 'demo="spike" label="RX" unit="MB/S" max="120"', 4, 3, 'panel:DOWNLINK|STREAM-01'],
+  ['hud-area',      'demo="walk" label="INGEST" unit="K/S" max="50"', 4, 3, 'panel:INGEST|AREA'],
+  ['hud-ribbon',    'demo="breathe" label="PHASE STACK"', 3, 3, 'panel:PHASE|RIBBON'],
   ['hud-wave',      'label="REFLECT" unit="ms" max="40" demo="noise"', 3, 2, null],
   ['hud-scope',     'label="CARRIER" unit="V" max="5" demo="sine"', 3, 2, null],
-  ['hud-lissajous', 'label="PHASE" demo="breathe"', 2, 4, null],
-  ['hud-ridge',     'label="RIDGE" unit="m" max="400" demo="walk"', 3, 3, null],
-  ['hud-faders',    'label="FADER" unit="%" max="100" demo="walk"', 2, 3, null],
-  ['hud-compass',   'label="AZIMUTH" demo="breathe"', 2, 4, null],
-  ['hud-polar',     'label="BEARING" demo="walk"', 2, 4, null],
-  ['hud-route',     'label="ROUTE" unit="%" max="100" demo="walk"', 3, 2, null],
   ['hud-scope',     'label="SHOCK" unit="mg" max="12" demo="spike"', 3, 2, null],
+  ['hud-waterfall', 'label="CHIRP" unit="kHz" max="20" demo="breathe"', 3, 3, null],
+  ['hud-ridge',     'label="RIDGE" unit="m" max="400" demo="walk"', 3, 3, null],
+  ['hud-eye',       '', 3, 4, 'label="APERTURE" unit="mV" max="120" demo="breathe"'],
+  ['hud-lissajous', 'label="PHASE" demo="breathe"', 2, 4, null],
+  ['hud-timeline',  'label="EVENT WINDOW · 24H"', 4, 2, 'panel:EVENTS|24H'],
+  ['hud-ticker',    'demo="walk" fields="LATENCY,LOSS,JITTER,QUEUE,RTT,DRIFT"', 6, 2, 'panel:BUS TELEMETRY|TICKER'],
+
+  /* ---- fields ---- */
+  ['hud-matrix',    'demo="breathe" label="DENSITY FIELD"', 4, 3, 'panel:DENSITY|MATRIX'],
+  ['hud-heatgrid',  'demo="walk" label="SHARD OCCUPANCY"', 4, 3, 'panel:SHARDS|HEAT'],
+  ['hud-flow',      '', 4, 4, 'label="SHEAR" unit="m/s" max="20" demo="breathe"'],
+  ['hud-archive',   'label="ARCHIVE"', 3, 2, null],
+
+  /* ---- space and geo ---- */
+  ['hud-globe',     'demo label="CONTACTS" spin="6"', 3, 6, 'panel:CONTACTS|GLOBE'],
+  ['hud-radar',     'demo="walk"', 3, 6, 'panel:STATION KEEPING|NODE-07'],
+  ['hud-planet',    '', 3, 5, 'label="CALDERA" unit="°" max="360" demo="walk" sides foot="none"'],
+  ['hud-orbit',     'label="NODE-07"', 2, 4, 'panel:ORBIT|NODE-07'],
+  ['hud-polar',     'label="BEARING" demo="walk"', 2, 4, null],
+  ['hud-reticle',   '', 2, 4, 'panel:TRACK|RETICLE'],
+  ['hud-route',     'label="ROUTE" unit="%" max="100" demo="walk"', 3, 2, null],
+
+  /* ---- topology and logic ---- */
+  ['hud-nodes',     'label="MESH"', 3, 4, 'panel:MESH|PEERS'],
+  ['hud-cluster',   'demo="breathe" label="POOL CAPACITY"', 2, 4, 'panel:POOL|CLUSTER'],
+  ['hud-hexes',     'label="CELL ARRAY"', 2, 4, 'panel:CELLS|HEXES'],
+  ['hud-tree',      'label="FANOUT"', 3, 4, 'panel:FANOUT|TREE'],
+  ['hud-sequence',  'label="PIPELINE STAGE"', 4, 2, 'panel:PIPELINE|STAGE'],
+  ['hud-ladder',    '', 3, 4, 'label="CONTACT" unit="st" max="12" demo="walk"'],
+  ['hud-steps',     'bpm="112"', 3, 4, 'label="PULSE" unit="st" max="16" demo="ramp"'],
+  ['hud-automaton', 'rate="9"', 3, 4, 'label="COLONY" unit="gen" max="64" demo="ramp"'],
+  ['hud-rank',      '', 3, 4, 'label="RANK" unit="idx" max="32" demo="walk"'],
   ['hud-waterfall', 'label="CHIRP" unit="kHz" max="20" demo="walk"', 2, 2, null],
-  ['hud-relay',     'label="BUS" count="16" demo="sine"', 2, 1, null]
+
+  /* ---- annotation ---- */
+  ['hud-readout',   'demo="walk" label="BUS VOLTAGE" unit="V" max="12"', 3, 2, 'panel:POWER|PWR'],
+  ['hud-readout',   'demo="spike" label="RESERVE" unit="%" max="100"', 3, 2, 'panel:RESERVE|PWR'],
+  ['hud-status',    'label="TELEMETRY" meta="NOMINAL" demo="breathe"', 3, 2, 'panel:ALERTS|EVT'],
+  ['hud-status',    'label="DEGRADED" state="crit" meta="ERR 0x290C"', 3, 2, 'panel:ALERTS|EVT'],
+  ['hud-log',       'rows="6"', 4, 4, 'panel:EVENT LOG|SYSLOG'],
+  ['hud-panel',     '', 3, 3, 'panel:MODULE-D9|ID 8A42'],
+  ['hud-glyph',     'glyph="dot-spinner" label="SCAN"', 2, 3, 'panel:SCAN|GLYPH']
 ];
 
 var wall = document.getElementById('wall');
 /* markup here is built from the constant table above, never from input */
 WALL.forEach(function (r) {
-  var mark = '<' + r[0] + (r[1] ? ' ' + r[1] : '') + '></' + r[0] + '>';
+  var mark = '<' + r[0] + (r[1] ? ' ' + r[1] : '') + '></' + r[0] + '>', html;
+  if (r[4] && r[4].indexOf('panel:') === 0) {
+    var lt = r[4].slice(6).split('|');
+    var inner = r[0] === 'hud-panel'
+      ? '<hud-readout demo="sine" label="SIGNAL" unit="DB" max="60"></hud-readout><hud-braille demo="ramp" label="SYNC"></hud-braille>'
+      : mark;
+    html = '<hud-panel class="core" label="' + lt[0] + '" tag="' + lt[1] + '">' + inner + '</hud-panel>';
+  } else if (r[4]) {
+    html = '<hud-instrument ' + r[4] + '>' + mark + '</hud-instrument>';
+  } else {
+    html = '<div class="tile">' + mark + '</div>';
+  }
   var tpl = document.createElement('template');
-  tpl.innerHTML = r[4] ? '<hud-instrument ' + r[4] + '>' + mark + '</hud-instrument>' : '<div class="tile">' + mark + '</div>';
+  tpl.innerHTML = html;
   var host = tpl.content.firstElementChild;
   host.style.gridColumn = 'span ' + r[2];
   host.style.gridRow = 'span ' + r[3];
   wall.appendChild(host);
 });
+var ORDER = Array.prototype.slice.call(wall.children);
 
 /* ---------- theme + glow ---------- */
 var root = document.documentElement;
@@ -161,6 +249,12 @@ document.getElementById('shuffle').addEventListener('click', function () {
   var kids = Array.prototype.slice.call(wall.children);
   for (var i = kids.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = kids[i]; kids[i] = kids[j]; kids[j] = t; }
   kids.forEach(function (k) { wall.appendChild(k); });
+  sortBtn.setAttribute('aria-pressed', 'false');
+});
+var sortBtn = document.getElementById('sort');
+sortBtn.addEventListener('click', function () {
+  ORDER.forEach(function (k) { wall.appendChild(k); });
+  sortBtn.setAttribute('aria-pressed', 'true');
 });
 var play = document.getElementById('play');
 play.textContent = HUD.clock.running ? 'PAUSE' : 'PLAY';

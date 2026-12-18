@@ -8,6 +8,7 @@ All notable changes to the StuK UI Components Library (ORBIT / HUD-KIT).
 - The UI component pack is renamed from its working name. Its files are now `components/hud-components.js` and `.css`, and the API is `HUD.components`.
 - The complete README covers every element and UI component, with one screenshot per panel.
 - The catalog's glyph plate demonstrates `<hud-glyph>` with three original glyphs.
+- The component wall shows the whole library: all 56 elements in 63 panels, mixed together and sorted by family, with a SORTED button to restore the order after a shuffle.
 
 ## v2.5
 
@@ -17,7 +18,7 @@ All notable changes to the StuK UI Components Library (ORBIT / HUD-KIT).
   - Each mark has a header you can crop with `bare`.
   - Multi-channel marks take `setLevels()`.
   - `data-hud-theme` offers eight presets and `data-hud-glow` turns on bloom.
-  - Plate 08 of the catalog, `examples/component-wall/` and [components/COMPONENTS.md](components/COMPONENTS.md) cover it.
+  - Plate 08 of the catalog, `examples/component-wall/` and the [README](README.md#ui-components) cover it.
 - The catalog build inlines the pack too.
 
 ## v2.4

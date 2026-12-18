@@ -2,7 +2,7 @@
 
 **ORBIT / HUD-KIT** · real-time dashboard UI components
 
-![The UI component wall](docs/screenshots/component-wall.webp)
+![The component wall: the whole library, live](docs/screenshots/component-wall.webp)
 
 
 **A web component library for real-time data dashboards: 28 core elements plus 28 UI components, drawn in a technical-HUD style.** Gauges, streams, fields, topology marks, a draggable globe, scopes, spectrograms, tuners, VU stacks, flow fields and framed panels. Every one is a standard [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) drawn in [SVG](https://developer.mozilla.org/en-US/docs/Web/SVG) or [canvas](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API). There is no framework, no build step and no chart library.
@@ -18,7 +18,7 @@ The look is hairline vectors, monospaced uppercase labels, a near-black plate, a
 | --- | --- |
 | [`index.html`](index.html) | **The catalog.** A live specimen sheet: every element and UI component on eight plates, a working console, usage notes. Click any cell to copy its markup. **Live:** <https://stuk359.github.io/StuK_UI-Components-Library/> |
 | [`hud-kit-catalog.html`](hud-kit-catalog.html) | The same catalog as one self-contained file you can open with nothing beside it. Built from `index.html` by `tools/build_catalog.py`. |
-| [`examples/component-wall/`](examples/component-wall/index.html) | **The UI component wall.** 31 live panels in a dense grid, with theme, glow, shuffle and pause controls. **Live:** https://stuk359.github.io/StuK_UI-Components-Library/examples/component-wall/ |
+| [`examples/component-wall/`](examples/component-wall/index.html) | **The component wall.** The whole library, all 56 elements, in 63 live panels mixed together and sorted by what they do (gauges, levels, traces, fields, geo, logic, annotation). It has theme, glow, sort/shuffle and pause controls. **Live:** https://stuk359.github.io/StuK_UI-Components-Library/examples/component-wall/ |
 | [`examples/ghostline-global-overwatch/`](examples/ghostline-global-overwatch/index.html) | **Ghostline: Global Overwatch.** A full five-bay wall built only from kit elements, with three globes, fed by a snapshot of real public feeds. |
 
 Open any of them straight from disk. Nothing needs a server.
@@ -788,7 +788,7 @@ Everything created through `this.el()` / `this.node()` is torn down and rebuilt 
 | `components/hud-components.js`, `.css` | The UI component pack: 27 UI components, `<hud-instrument>`, cue ink, themes, glow |
 | `index.html` | The live catalog (the GitHub Pages home page) |
 | `hud-kit-catalog.html` | The same catalog as one self-contained file. Regenerate with `python3 tools/build_catalog.py` |
-| `examples/component-wall/` | The UI component wall demo |
+| `examples/component-wall/` | The component wall: every element and UI component on one page |
 | `examples/ghostline-global-overwatch/` | Ghostline: a five-bay dashboard built on the kit, fed by a captured snapshot of public feeds |
 | `tests/` | Playwright suites and the globe bench page |
 | `docs/` | Screenshots, the needle-and-digits pattern guide (`svg-needle-and-digits.md`, `gauge-demo.html`), past test reports |
